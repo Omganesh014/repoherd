@@ -26,6 +26,7 @@ describe("parseConfig", () => {
       pr_size: {
         enabled: false,
       },
+      path_labels: {},
       conflicts: {
         enabled: false,
       },
@@ -52,6 +53,18 @@ describe("parseConfig", () => {
 
   it.each([0, 1.5])("rejects a title minimum of %s", (min) => {
     expect(() => parseConfig(`checks:\n  title_length:\n    min_length: ${min}`)).toThrow(/title_length\.min_length/);
+  });
+
+  it("accepts path label mappings", () => {
+    const c = parseConfig("path_labels:\n  docs: [docs/, README.md]");
+    expect(c.path_labels).toEqual({ docs: ["docs/", "README.md"] });
+  });
+
+  it("rejects invalid path label mappings", () => {
+    expect(() => parseConfig("path_labels:\n  docs: true")).toThrow(/path_labels/);
+    expect(() => parseConfig("path_labels:\n  docs: [123]")).toThrow(/path_labels/);
+    expect(() => parseConfig('path_labels:\n  docs: [""]')).toThrow(/path_labels/);
+    expect(() => parseConfig('path_labels:\n  "": [docs/]')).toThrow(/path_labels/);
   });
 
   it("rejects typos and bad values with a readable message", () => {

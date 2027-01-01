@@ -35,6 +35,7 @@ const ConfigSchema = z.strictObject({
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
+  path_labels: z.record(z.string().min(1), z.array(z.string().min(1))).default({}),
   conflicts: ConflictsSchema.prefault({}),
 });
 
