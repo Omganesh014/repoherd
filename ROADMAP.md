@@ -16,8 +16,7 @@ Who is working on what?
 
 - ✅ Claim with `/take`, give back with `/release`, limit per person, other words for both, `/help`, hints, welcome message, required labels
 - ✅ Maintainers can release someone else's claim with `/release @user`
-- 🟡 Medium: ask for details on empty issues ([#39](https://github.com/Viranshul-P/repoherd/issues/39))
-- 🔴 Hard: remind and release stale claims ([#23](https://github.com/Viranshul-P/repoherd/issues/23))
+- ✅ Ask for details on empty issues, remind people about stale claims and free them
 
 ### 2. Pull request checks
 
@@ -33,10 +32,10 @@ Does the pull request follow the project's rules?
 
 Help the maintainer review faster.
 
-- ✅ Size labels with your own limits, labels by changed files, and asking reviewers in turn
+- ✅ Size labels with your own limits, labels by changed files and by kind of change, and asking reviewers in turn
 - ✅ Opening a pull request in its own worktree, by number or link, and cleaning it up
 - 🟢 Easy: clean up review folders by link ([#123](https://github.com/Viranshul-P/repoherd/issues/123))
-- 🟡 Medium: leave files out of the size ([#99](https://github.com/Viranshul-P/repoherd/issues/99)), label by kind of change ([#126](https://github.com/Viranshul-P/repoherd/issues/126))
+- 🟡 Medium: leave files out of the size ([#99](https://github.com/Viranshul-P/repoherd/issues/99))
 - 🔴 Hard: plug in an AI reviewer, always optional ([#47](https://github.com/Viranshul-P/repoherd/issues/47))
 
 ### 4. Branches
@@ -56,7 +55,7 @@ Make failed tests less painful.
 
 Merge what is safe, and leave the rest to a human.
 
-- 🟡 Medium: thank first-time contributors ([#37](https://github.com/Viranshul-P/repoherd/issues/37))
+- ✅ Thank first-time contributors
 - 🔴 Hard: design merging by your own rules ([#46](https://github.com/Viranshul-P/repoherd/issues/46))
 
 ### 7. Housekeeping
