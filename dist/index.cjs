@@ -51780,6 +51780,8 @@ ${welcomeMessage}` : ""),
   titleTooShort: (min) => `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
   linkedIssueFound: (issues) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () => "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  maxChangedLinesOk: (changed, max) => `${changed} changed lines (limit: ${max}).`,
+  maxChangedLinesTooMany: (changed, max) => `This pull request changes ${changed} lines, over the limit of ${max}. Please split it into smaller pull requests.`,
   targetBranchOk: (branch) => `Targets \`${branch}\`.`,
   targetBranchWrong: (allowed) => `Target branch must be ${allowed.map((b) => `\`${b}\``).join(", ")}. Click Edit next to the title, then choose the base branch.`,
   blockedFilesOk: () => "No blocked files changed.",
@@ -51827,6 +51829,19 @@ var linkedIssue = defineCheck({
   }
 });
 
+// src/checks/max-changed-lines.ts
+var maxChangedLines = defineCheck({
+  id: "max_changed_lines",
+  title: "Max changed lines",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false),
+    max: external_exports.number().int().min(1).default(500)
+  }),
+  async run(pr, config2) {
+    return pr.changedLines <= config2.max ? { passed: true, message: messages.maxChangedLinesOk(pr.changedLines, config2.max) } : { passed: false, message: messages.maxChangedLinesTooMany(pr.changedLines, config2.max) };
+  }
+});
+
 // src/checks/target-branch.ts
 var targetBranch = defineCheck({
   id: "target_branch",
@@ -51854,7 +51869,7 @@ var titleLength = defineCheck({
 });
 
 // src/checks/index.ts
-var CHECKS = [linkedIssue, targetBranch, blockedFiles, titleLength];
+var CHECKS = [linkedIssue, maxChangedLines, targetBranch, blockedFiles, titleLength];
 
 // src/config.ts
 var ClaimsSchema = external_exports.strictObject({
