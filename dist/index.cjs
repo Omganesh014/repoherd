@@ -51780,6 +51780,8 @@ ${welcomeMessage}` : ""),
   titleTooShort: (min) => `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
   linkedIssueFound: (issues) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () => "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  targetBranchOk: (branch) => `Targets \`${branch}\`.`,
+  targetBranchWrong: (allowed) => `Target branch must be ${allowed.map((b) => `\`${b}\``).join(", ")}. Click Edit next to the title, then choose the base branch.`,
   blockedFilesOk: () => "No blocked files changed.",
   blockedFilesFound: (files) => {
     const shown = files.slice(0, 5).map(code).join(", ");
@@ -51825,6 +51827,19 @@ var linkedIssue = defineCheck({
   }
 });
 
+// src/checks/target-branch.ts
+var targetBranch = defineCheck({
+  id: "target_branch",
+  title: "Target branch",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false),
+    allowed: external_exports.array(external_exports.string().min(1)).min(1).default(["main"])
+  }),
+  async run(pr, config2) {
+    return config2.allowed.includes(pr.baseBranch) ? { passed: true, message: messages.targetBranchOk(pr.baseBranch) } : { passed: false, message: messages.targetBranchWrong(config2.allowed) };
+  }
+});
+
 // src/checks/title-length.ts
 var titleLength = defineCheck({
   id: "title_length",
@@ -51839,7 +51854,7 @@ var titleLength = defineCheck({
 });
 
 // src/checks/index.ts
-var CHECKS = [linkedIssue, blockedFiles, titleLength];
+var CHECKS = [linkedIssue, targetBranch, blockedFiles, titleLength];
 
 // src/config.ts
 var ClaimsSchema = external_exports.strictObject({
@@ -51929,7 +51944,8 @@ function toEvent(ctx) {
         author: String(pr.user?.login ?? ""),
         authorIsMaintainer: MAINTAINER_ROLES.includes(pr.author_association),
         headSha: String(pr.head?.sha ?? ""),
-        changedLines: Number(pr.additions ?? 0) + Number(pr.deletions ?? 0)
+        changedLines: Number(pr.additions ?? 0) + Number(pr.deletions ?? 0),
+        baseBranch: String(pr.base?.ref ?? "")
       }
     };
   }
