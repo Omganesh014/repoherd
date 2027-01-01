@@ -58,6 +58,8 @@ jobs:
 ```yaml
 name: RepoHerd
 on:
+  issues:
+    types: [opened, edited]
   issue_comment:
     types: [created]
   workflow_run:
@@ -68,14 +70,15 @@ permissions:
   issues: write
   pull-requests: write
   statuses: write
+concurrency:
+  group: repoherd-${{ github.event.issue.number || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+  cancel-in-progress: false
 jobs:
   repoherd:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: Viranshul-P/repoherd@main
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: Viranshul-P/repoherd@v0
 ```
 
 If no open pull request matches that exact `owner:branch` and `head_sha` (or if the fork was deleted), RepoHerd does nothing.
@@ -83,6 +86,7 @@ If no open pull request matches that exact `owner:branch` and `head_sha` (or if 
 **Known limits of this alternative:**
 
 - **`reviewers` does not run** in this setup because RepoHerd processes the matched PR with action `synchronize` rather than `opened`.
+- **`thank_first_merge` does not work** in this setup because a closed pull request is never looked up.
 - **First-time contributors:** GitHub holds the `pull_request` trigger workflow until a maintainer approves it, so RepoHerd runs only after approval.
 - **Merge conflicts:** GitHub does not run `pull_request` workflows while a pull request has a merge conflict.
 
