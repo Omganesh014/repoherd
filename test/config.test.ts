@@ -18,6 +18,10 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        template_filled: {
+          enabled: false,
+          required_sections: [],
+        },
         max_changed_lines: {
           enabled: false,
           max: 500,
@@ -93,6 +97,20 @@ describe("parseConfig", () => {
 
   it("rejects empty blocked paths", () => {
     expect(() => parseConfig('checks:\n  blocked_files:\n    paths: [""]')).toThrow(/blocked_files/);
+  });
+
+  it("accepts a configured template check and validates section names", () => {
+    expect(
+      parseConfig(
+        "checks:\n  template_filled:\n    enabled: true\n    required_sections: [What changed, How I tested it]",
+      ),
+    ).toMatchObject({
+      checks: { template_filled: { enabled: true, required_sections: ["What changed", "How I tested it"] } },
+    });
+    expect(() => parseConfig("checks:\n  template_filled:\n    required_sections: [42]")).toThrow(/required_sections/);
+    expect(() => parseConfig("checks:\n  template_filled:\n    required_sections: ['  ']")).toThrow(
+      /required_sections/,
+    );
   });
 
   it("rejects typos and bad values with a readable message", () => {
