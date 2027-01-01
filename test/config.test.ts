@@ -18,6 +18,10 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        max_changed_lines: {
+          enabled: false,
+          max: 500,
+        },
         target_branch: {
           enabled: false,
           allowed: ["main"],
@@ -99,6 +103,9 @@ describe("parseConfig", () => {
     expect(() => parseConfig("claims:\n  max_per_user: 0")).toThrow(/claims\.max_per_user/);
     expect(() => parseConfig("checks:\n  no_such_check: {}")).toThrow(/checks/);
     expect(() => parseConfig("checks:\n  linked_issue:\n    enabld: true")).toThrow(/linked_issue/);
+    expect(() => parseConfig("checks:\n  max_changed_lines:\n    max: 0")).toThrow(/max_changed_lines\.max/);
+    expect(() => parseConfig("checks:\n  max_changed_lines:\n    max: 1.5")).toThrow(/max_changed_lines\.max/);
+    expect(() => parseConfig("checks:\n  max_changed_lines:\n    max: -10")).toThrow(/max_changed_lines\.max/);
     expect(() => parseConfig("checks:\n  target_branch:\n    allowed: []")).toThrow(/target_branch\.allowed/);
   });
 });
