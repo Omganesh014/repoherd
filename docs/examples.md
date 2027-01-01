@@ -90,6 +90,8 @@ pr_size:
 
 During seasonal programs like Social Winter of Code, `claims.required_labels` keeps `/take` restricted to program-tagged issues while `author_assigned` stops uninvited drive-by pull requests from jumping ahead of the assignee. Pairing `duplicate_pr` with `max_open_prs` prevents overlapping submissions on the same issue and keeps any single contributor from flooding the review queue.
 
+Shorter: [`program: swoc`](configuration.md#contribution-program-presets-program) sets the label, `author_assigned` and `duplicate_pr` for you.
+
 ## Strict project
 
 ```yaml
