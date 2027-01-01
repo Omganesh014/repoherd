@@ -61,5 +61,5 @@ export async function runClaims(event: Event, config: Config, reader: Reader): P
   const held = (await reader.openIssuesAssignedTo(user)).filter((i) => i !== n);
   if (held.length >= config.claims.max_per_user) return reply(m.limit(user, config.claims.max_per_user, held));
 
-  return [{ type: "assign", issue: n, login: user }, ...reply(m.assigned(user))];
+  return [{ type: "assign", issue: n, login: user }, ...reply(m.assigned(user, config.claims.welcome_message))];
 }

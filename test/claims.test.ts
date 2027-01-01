@@ -58,6 +58,13 @@ describe("claims", () => {
     expect(actions[0]).toEqual({ type: "assign", issue: 7, login: "alice" });
     expect(types(actions)).toEqual(["assign", "comment"]);
     expect(firstComment(actions)).toContain("now assigned to you");
+    expect(firstComment(actions)).toMatch(/completely fine\.$/);
+  });
+
+  it("appends the welcome message when set", async () => {
+    const withWelcome = parseConfig("claims:\n welcome_message: Welcome to the project!");
+    const actions = await runClaims(event("/take"), withWelcome, reader());
+    expect(firstComment(actions)).toContain("\n\nWelcome to the project!");
   });
 
   it("unassigns on /release when the user holds it", async () => {

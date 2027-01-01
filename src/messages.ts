@@ -4,8 +4,9 @@ const list = (nums: number[]) => nums.map((n) => `#${n}`).join(", ");
 
 export const messages = {
   help: () => "Use `/take` to claim this issue or `/release` to give it back. Put one command on its own line.",
-  assigned: (user: string) =>
-    `@${user}, this issue is now assigned to you. Comment \`/release\` if you can't continue, that's completely fine.`,
+  assigned: (user: string, welcomeMessage?: string) =>
+    `@${user}, this issue is now assigned to you. Comment \`/release\` if you can't continue, that's completely fine.` +
+    (welcomeMessage ? `\n\n${welcomeMessage}` : ""),
   released: (user: string) =>
     `@${user}, you've been unassigned. Thanks for letting us know! Someone else can now comment \`/take\`.`,
   alreadyYours: (user: string) => `@${user}, this issue is already assigned to you.`,

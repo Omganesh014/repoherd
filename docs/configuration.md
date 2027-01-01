@@ -10,6 +10,7 @@ claims:
   max_per_user: 2 # open issues one person can hold, 1 to 50 (default 2)
   blocked_labels: # issues with these labels can't be taken (default none)
     - maintainers-only
+  welcome_message: "Please read CONTRIBUTING.md before you start." # added to the /take reply, up to 500 characters (default none)
   required_labels: [] # issues must have at least one of these labels (default none)
 
 checks:

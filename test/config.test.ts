@@ -29,6 +29,11 @@ describe("parseConfig", () => {
     expect(parseConfig("")).toEqual(parseConfig(null));
   });
 
+  it("rejects a welcome message over 500 characters", () => {
+    const yaml = `claims:\n  welcome_message: ${"a".repeat(501)}`;
+    expect(() => parseConfig(yaml)).toThrow("welcome_message");
+  });
+
   it("fills defaults inside a partial block", () => {
     const c = parseConfig("mode: active\nclaims:\n  max_per_user: 3");
     expect(c.mode).toBe("active");
