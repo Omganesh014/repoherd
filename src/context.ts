@@ -25,6 +25,17 @@ export type Event =
       authorIsBot: boolean;
     }
   | {
+      kind: "issue";
+      owner: string;
+      repo: string;
+      defaultBranch: string;
+      action: "opened" | "edited";
+      number: number;
+      body: string;
+      authorIsBot: boolean;
+      authorIsMaintainer: boolean;
+    }
+  | {
       kind: "pull_request_closed";
       owner: string;
       repo: string;
@@ -93,6 +104,18 @@ export function toEvent(ctx: RawContext): Event {
         changedLines: Number(pr.additions ?? 0) + Number(pr.deletions ?? 0),
         baseBranch: String(pr.base?.ref ?? ""),
       },
+    };
+  }
+  if (ctx.eventName === "issues" && (p.action === "opened" || p.action === "edited") && p.issue) {
+    const issue = p.issue;
+    return {
+      ...base,
+      kind: "issue",
+      action: p.action,
+      number: issue.number,
+      body: String(issue.body ?? ""),
+      authorIsBot: issue.user?.type === "Bot",
+      authorIsMaintainer: MAINTAINER_ROLES.includes(issue.author_association),
     };
   }
   // A separate kind, so that checks and size labels never run on a closed pull request.

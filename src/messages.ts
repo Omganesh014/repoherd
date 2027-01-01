@@ -77,6 +77,10 @@ export const messages = {
   thanksFirstMerge: (user: string) =>
     `@${user}, your first pull request here is merged. Thank you, and welcome! We hope to see you again.`,
 
+  needsInfo: () =>
+    "Thanks for opening this issue! There isn't much to go on yet. Could you edit the description to say " +
+    "what happened, what you expected, and how to reproduce it? The `needs-info` label comes off once you do.",
+
   // Pull request checks
   checksHeading: "### RepoHerd checks",
   checksAllPassed: (user: string) =>

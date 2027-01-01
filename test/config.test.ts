@@ -66,6 +66,10 @@ describe("parseConfig", () => {
         small_max: 50,
         medium_max: 250,
       },
+      needs_info: {
+        enabled: false,
+        min_length: 30,
+      },
       thank_first_merge: {
         enabled: false,
       },

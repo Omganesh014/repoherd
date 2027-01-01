@@ -116,6 +116,18 @@ Heading names are matched without regard to case or surrounding whitespace. Any 
 
 More checks are [waiting to be built](https://github.com/Viranshul-P/repoherd/issues?q=is%3Aissue+is%3Aopen+label%3A%22area%3A+checks%22).
 
+## Empty issues: `needs_info`
+
+When a new issue says almost nothing, RepoHerd adds the `needs-info` label and posts one friendly comment. When the description is edited to be long enough, the label comes off. Bots and maintainers are ignored. Off by default.
+
+```yaml
+needs_info:
+  enabled: true
+  min_length: 30 # characters, not counting HTML comments from issue templates
+```
+
+Your workflow must run on `issues` with the types `opened` and `edited`.
+
 ## Thank first-time contributors: `thank_first_merge`
 
 Posts one short thank-you when someone's first pull request in the repository is merged. Pull requests closed without merging, and bots, get nothing. Off by default.

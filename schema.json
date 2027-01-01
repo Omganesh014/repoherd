@@ -136,6 +136,15 @@
       },
       "additionalProperties": false
     },
+    "needs_info": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "enabled": { "default": false, "type": "boolean" },
+        "min_length": { "default": 30, "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 }
+      },
+      "additionalProperties": false
+    },
     "thank_first_merge": {
       "default": {},
       "type": "object",

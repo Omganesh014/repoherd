@@ -52,12 +52,18 @@ const ThankFirstMergeSchema = z.strictObject({
   enabled: z.boolean().default(false),
 });
 
+const NeedsInfoSchema = z.strictObject({
+  enabled: z.boolean().default(false),
+  min_length: z.int().positive().default(30),
+});
+
 export const ConfigSchema = z.strictObject({
   // shadow = only report what would happen. The safe default until a maintainer opts in.
   mode: z.enum(["off", "shadow", "active"]).default("shadow"),
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
+  needs_info: NeedsInfoSchema.prefault({}),
   thank_first_merge: ThankFirstMergeSchema.prefault({}),
   reviewers: z.array(z.string()).default([]),
   path_labels: z.record(z.string().min(1), z.array(z.string().min(1))).default({}),

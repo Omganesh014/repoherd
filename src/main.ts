@@ -5,6 +5,7 @@ import { loadConfig } from "./config.js";
 import { toEvent } from "./context.js";
 import { runChecks } from "./features/checks.js";
 import { runClaims } from "./features/claims.js";
+import { runNeedsInfo } from "./features/needs-info.js";
 import { runConflicts } from "./features/conflicts.js";
 import { runPrSize } from "./features/pr-size.js";
 import { runThanks } from "./features/thanks.js";
@@ -32,6 +33,7 @@ async function main(): Promise<void> {
     ...(await runClaims(event, config, gh)),
     ...(await runChecks(event, config, gh)),
     ...(await runPrSize(event, config, gh)),
+    ...(await runNeedsInfo(event, config, gh)),
     ...(await runThanks(event, config, gh)),
     ...(await runPathLabels(event, config, gh)),
     ...(await runConflicts(event, config, gh)),
