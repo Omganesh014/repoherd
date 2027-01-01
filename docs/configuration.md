@@ -24,6 +24,8 @@ checks:
 
 pr_size:
   enabled: true # default false
+  small_max: 50
+  medium_max: 250
 
 path_labels:
   docs: [docs/, README.md]
@@ -71,6 +73,13 @@ with instructions to restore the blocked files.
 ## Size labels: `pr_size`
 
 Adds one label to each pull request and keeps it up to date: `size: S` (up to 50 changed lines), `size: M` (up to 250) or `size: L` (more). Lock files and generated files count too.
+
+The size limits are configurable using `pr_size.small_max` (default 50)
+and `pr_size.medium_max` (default 250). Both must be positive integers,
+and `small_max` must be less than `medium_max`.
+
+The small and medium limits are inclusive. Pull requests exceeding
+`medium_max` receive the `size: L` label.
 
 ## Path labels: `path_labels`
 
