@@ -52035,6 +52035,38 @@ var CHECKS = [
   titleLength
 ];
 
+// src/presets/swoc.ts
+var swoc = {
+  claims: {
+    required_labels: ["SWoC27"]
+  },
+  checks: {
+    author_assigned: { enabled: true },
+    duplicate_pr: { enabled: true }
+  }
+};
+
+// src/presets/index.ts
+var PRESET_NAMES = ["swoc"];
+var PRESETS = {
+  swoc
+};
+function isPlainObject4(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function mergePreset(defaults2, overrides) {
+  const out = { ...defaults2 };
+  for (const [key, value] of Object.entries(overrides)) {
+    const base = out[key];
+    if (isPlainObject4(base) && isPlainObject4(value)) {
+      out[key] = mergePreset(base, value);
+    } else if (value !== void 0) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
 // src/config.ts
 var StaleClaimsSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false),
@@ -52061,7 +52093,9 @@ var ChecksSchema = external_exports.strictObject({
 var PrSizeSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false),
   small_max: external_exports.number().int().min(1).default(50),
-  medium_max: external_exports.number().int().min(1).default(250)
+  medium_max: external_exports.number().int().min(1).default(250),
+  // Files or folders (ending with "/") whose lines don't count.
+  ignore: external_exports.array(external_exports.string().min(1)).default([])
 }).refine((config2) => config2.small_max < config2.medium_max, {
   message: "small_max must be less than medium_max",
   path: ["small_max"]
@@ -52076,14 +52110,19 @@ var NeedsInfoSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false),
   min_length: external_exports.int().positive().default(30)
 });
+var KindLabelsSchema = external_exports.strictObject({
+  enabled: external_exports.boolean().default(false)
+});
 var ConfigSchema = external_exports.strictObject({
   // shadow = only report what would happen. The safe default until a maintainer opts in.
   mode: external_exports.enum(["off", "shadow", "active"]).default("shadow"),
+  program: external_exports.enum(PRESET_NAMES).optional(),
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
   needs_info: NeedsInfoSchema.prefault({}),
   thank_first_merge: ThankFirstMergeSchema.prefault({}),
+  kind_labels: KindLabelsSchema.prefault({}),
   reviewers: external_exports.array(external_exports.string()).default([]),
   path_labels: external_exports.record(external_exports.string().min(1), external_exports.array(external_exports.string().min(1))).default({}),
   conflicts: ConflictsSchema.prefault({})
@@ -52094,7 +52133,20 @@ async function loadConfig(event, path, reader) {
 }
 function parseConfig(text) {
   const raw = text === null ? {} : (0, import_yaml.parse)(text) ?? {};
-  const result = ConfigSchema.safeParse(raw);
+  let candidate = raw;
+  if (typeof raw === "object" && raw !== null && !Array.isArray(raw) && "program" in raw && raw.program !== void 0) {
+    const program = raw.program;
+    if (typeof program !== "string" || !(program in PRESETS)) {
+      throw new Error(
+        `Invalid repoherd config: program: unknown preset ${JSON.stringify(program)} (expected one of: ${PRESET_NAMES.join(", ")})`
+      );
+    }
+    candidate = mergePreset(
+      PRESETS[program],
+      raw
+    );
+  }
+  const result = ConfigSchema.safeParse(candidate);
   if (!result.success) {
     const problems = result.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
     throw new Error(`Invalid repoherd config: ${problems}`);
@@ -52434,6 +52486,67 @@ ${marker}`
   return actions;
 }
 
+// src/classify.ts
+var KINDS = ["sensitive", "code", "tests", "docs"];
+var DEPENDENCY_FILES = /* @__PURE__ */ new Set([
+  "package.json",
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "bun.lockb",
+  "pyproject.toml",
+  "setup.py",
+  "setup.cfg",
+  "pipfile",
+  "go.mod",
+  "go.sum",
+  "cargo.toml",
+  "gemfile",
+  "composer.json",
+  "pom.xml",
+  "build.gradle",
+  "build.gradle.kts"
+]);
+function isDependencyFile(name) {
+  return DEPENDENCY_FILES.has(name) || name.endsWith(".lock") || /^requirements.*\.txt$/.test(name);
+}
+function kindOf(file2) {
+  const folders = file2.toLowerCase().split("/");
+  const name = folders.pop() ?? "";
+  if (folders[0] === ".github" || isDependencyFile(name)) return "sensitive";
+  if (folders.includes("test") || folders.includes("tests") || /\.(test|spec)\./.test(name)) return "tests";
+  if (/\.(md|markdown|rst|adoc)$/.test(name)) return "docs";
+  return "code";
+}
+function classify(files) {
+  const found = files.map(kindOf);
+  return KINDS.find((kind) => found.includes(kind)) ?? "code";
+}
+
+// src/features/kind-labels.ts
+var KIND_LABELS = ["kind: docs", "kind: tests", "kind: code", "kind: sensitive"];
+var LABEL_BY_KIND = {
+  docs: "kind: docs",
+  tests: "kind: tests",
+  code: "kind: code",
+  sensitive: "kind: sensitive"
+};
+async function runKindLabels(event, config2, reader) {
+  if (event.kind !== "pull_request" || !config2.kind_labels.enabled || event.authorIsBot) return [];
+  const { number: number4 } = event.pr;
+  const files = await reader.changedFiles(number4);
+  const wanted = LABEL_BY_KIND[classify(files)];
+  const current = (await reader.issue(number4)).labels;
+  const actions = KIND_LABELS.filter((l) => l !== wanted && current.includes(l)).map((label2) => ({
+    type: "removeLabel",
+    issue: number4,
+    label: label2
+  }));
+  if (!current.includes(wanted)) actions.push({ type: "addLabel", issue: number4, label: wanted });
+  return actions;
+}
+
 // src/features/pr-size.ts
 var SIZE_LABELS = ["size: S", "size: M", "size: L"];
 function sizeLabel(changedLines, limits) {
@@ -52441,10 +52554,17 @@ function sizeLabel(changedLines, limits) {
   if (changedLines <= limits.medium_max) return "size: M";
   return "size: L";
 }
+async function countedLines(pr, total, ignore, reader) {
+  if (ignore.length === 0) return total;
+  const ignored = (await reader.fileChanges(pr)).filter(
+    ({ path }) => ignore.some((entry) => entry.endsWith("/") ? path.startsWith(entry) : path === entry)
+  );
+  return ignored.reduce((left, file2) => left - file2.lines, total);
+}
 async function runPrSize(event, config2, reader) {
   if (event.kind !== "pull_request" || !config2.pr_size.enabled || event.authorIsBot) return [];
   const { number: number4, changedLines } = event.pr;
-  const wanted = sizeLabel(changedLines, config2.pr_size);
+  const wanted = sizeLabel(await countedLines(number4, changedLines, config2.pr_size.ignore, reader), config2.pr_size);
   const current = (await reader.issue(number4)).labels;
   const actions = SIZE_LABELS.filter((l) => l !== wanted && current.includes(l)).map((label2) => ({
     type: "removeLabel",
@@ -52670,6 +52790,14 @@ var OctokitGitHub = class {
       )
     ];
   }
+  async fileChanges(pr) {
+    const files = await this.octokit.paginate(this.octokit.rest.pulls.listFiles, {
+      ...this.r,
+      pull_number: pr,
+      per_page: 100
+    });
+    return files.map((file2) => ({ path: file2.filename, lines: file2.changes }));
+  }
   async openIssuesAssignedTo(login) {
     const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
       ...this.r,
@@ -52844,6 +52972,7 @@ async function main() {
     ...await runPrSize(event, config2, gh),
     ...await runNeedsInfo(event, config2, gh),
     ...await runThanks(event, config2, gh),
+    ...await runKindLabels(event, config2, gh),
     ...await runPathLabels(event, config2, gh),
     ...await runConflicts(event, config2, gh),
     ...await runStaleClaims(event, config2, gh),
