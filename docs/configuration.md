@@ -74,9 +74,9 @@ program: swoc
 mode: active
 ```
 
-| Preset | Official source                | Defaults applied                                                                                                |
-| ------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `swoc` | [swoc.in](https://www.swoc.in) | `claims.required_labels: [SWoC27]`, `checks.author_assigned.enabled: true`, `checks.duplicate_pr.enabled: true` |
+| Preset | Official source                                                                                                         | Defaults applied                                                                                                |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `swoc` | [Organizer's SWoC27 label post](https://blog.praveen.science/i-launched-a-portal-at-3-am-and-cloudflare-served-a-ghost) | `claims.required_labels: [SWoC27]`, `checks.author_assigned.enabled: true`, `checks.duplicate_pr.enabled: true` |
 
 Your own settings always win: nested objects merge, and lists/values are replaced wholesale (for example, `claims: { required_labels: [] }` clears the preset's required label).
 
