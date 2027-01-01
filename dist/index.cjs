@@ -51856,7 +51856,12 @@ var ChecksSchema = external_exports.strictObject({
   ...Object.fromEntries(CHECKS.map((c) => [c.id, c.config.prefault({})]))
 });
 var PrSizeSchema = external_exports.strictObject({
-  enabled: external_exports.boolean().default(false)
+  enabled: external_exports.boolean().default(false),
+  small_max: external_exports.number().int().min(1).default(50),
+  medium_max: external_exports.number().int().min(1).default(250)
+}).refine((config2) => config2.small_max < config2.medium_max, {
+  message: "small_max must be less than medium_max",
+  path: ["small_max"]
 });
 var ConflictsSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false)
@@ -52166,15 +52171,15 @@ ${marker}`
 
 // src/features/pr-size.ts
 var SIZE_LABELS = ["size: S", "size: M", "size: L"];
-function sizeLabel(changedLines) {
-  if (changedLines <= 50) return "size: S";
-  if (changedLines <= 250) return "size: M";
+function sizeLabel(changedLines, limits) {
+  if (changedLines <= limits.small_max) return "size: S";
+  if (changedLines <= limits.medium_max) return "size: M";
   return "size: L";
 }
 async function runPrSize(event, config2, reader) {
   if (event.kind !== "pull_request" || !config2.pr_size.enabled || event.authorIsBot) return [];
   const { number: number4, changedLines } = event.pr;
-  const wanted = sizeLabel(changedLines);
+  const wanted = sizeLabel(changedLines, config2.pr_size);
   const current = (await reader.issue(number4)).labels;
   const actions = SIZE_LABELS.filter((l) => l !== wanted && current.includes(l)).map((label2) => ({
     type: "removeLabel",
