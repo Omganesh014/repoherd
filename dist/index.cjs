@@ -51735,6 +51735,7 @@ var messages = {
   closed: (user) => `@${user}, this issue is closed, so it can't be taken.`,
   isPullRequest: (user) => `@${user}, these commands work on issues, not pull requests.`,
   blocked: (user, labels) => `@${user}, issues labelled ${labels.map((l) => `\`${l}\``).join(", ")} can't be claimed with \`/take\`.`,
+  requiredLabels: (user, labels) => `@${user}, please pick an open issue with at least one of these labels: ${labels.map((l) => `\`${l}\``).join(", ")}.`,
   limit: (user, max, held) => `@${user}, you already have ${held.length} open assigned issue${held.length === 1 ? "" : "s"} here (${list(held)}), and the limit is ${max}. Finish one, or comment \`/release\` on it, then try again.`,
   notAssigned: (user) => `@${user}, this issue isn't assigned to you, so there's nothing to release.`,
   bothCommands: (user) => `@${user}, that comment has both \`/take\` and \`/release\`. Please post just one.`,
@@ -51794,7 +51795,8 @@ var CHECKS = [linkedIssue, titleLength];
 var ClaimsSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(true),
   max_per_user: external_exports.number().int().min(1).max(50).default(2),
-  blocked_labels: external_exports.array(external_exports.string()).default([])
+  blocked_labels: external_exports.array(external_exports.string()).default([]),
+  required_labels: external_exports.array(external_exports.string()).default([])
 });
 var ChecksSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(true),
@@ -52066,6 +52068,10 @@ async function runClaims(event, config2, reader) {
   if (issue3.assignees.length > 0) return reply(messages.takenBy(user, issue3.assignees, event.owner, event.repo));
   const blocked = issue3.labels.filter((l) => config2.claims.blocked_labels.some((b) => same(b, l)));
   if (blocked.length > 0) return reply(messages.blocked(user, blocked));
+  const required2 = config2.claims.required_labels;
+  if (required2.length > 0 && !issue3.labels.some((label) => required2.some((r) => same(r, label)))) {
+    return reply(messages.requiredLabels(user, required2));
+  }
   const held = (await reader.openIssuesAssignedTo(user)).filter((i) => i !== n);
   if (held.length >= config2.claims.max_per_user) return reply(messages.limit(user, config2.claims.max_per_user, held));
   return [{ type: "assign", issue: n, login: user }, ...reply(messages.assigned(user))];
