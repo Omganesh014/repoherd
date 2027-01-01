@@ -61,6 +61,7 @@ describe("parseConfig", () => {
         small_max: 50,
         medium_max: 250,
       },
+      reviewers: [],
       path_labels: {},
       conflicts: {
         enabled: false,

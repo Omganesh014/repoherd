@@ -36,9 +36,14 @@ pr_size:
   small_max: 50
   medium_max: 250
 
+reviewers: # turn-taking PR reviewer rotation (default empty / off)
+  - alice
+  - bob
+
 path_labels:
   docs: [docs/, README.md]
   frontend: [frontend/]
+
 conflicts:
   enabled: true # default false
 ```
@@ -109,6 +114,12 @@ and `small_max` must be less than `medium_max`.
 
 The small and medium limits are inclusive. Pull requests exceeding
 `medium_max` receive the `size: L` label.
+
+## Reviewers: `reviewers`
+
+Requests one reviewer per pull request in turn (`reviewers[prNumber % reviewers.length]`), skipping the pull request author (case-insensitive). It defaults to `[]` (disabled).
+
+RepoHerd does nothing if the pull request is a draft, opened by a bot, is not `opened` or `ready_for_review`, already has a requested reviewer or requested team, or if the author is the only entry in `reviewers`. This feature runs last so a username without repository access cannot block checks or labels.
 
 ## Path labels: `path_labels`
 

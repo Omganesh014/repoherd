@@ -7,6 +7,7 @@ import { runChecks } from "./features/checks.js";
 import { runClaims } from "./features/claims.js";
 import { runConflicts } from "./features/conflicts.js";
 import { runPrSize } from "./features/pr-size.js";
+import { runReviewers } from "./features/reviewers.js";
 import { runPathLabels } from "./features/path-labels.js";
 import { OctokitGitHub } from "./github.js";
 
@@ -31,6 +32,8 @@ async function main(): Promise<void> {
     ...(await runPrSize(event, config, gh)),
     ...(await runPathLabels(event, config, gh)),
     ...(await runConflicts(event, config, gh)),
+    // Last: GitHub errors if a requested reviewer lacks repo access, and execute stops at the first failure.
+    ...(await runReviewers(event, config, gh)),
   ];
 
   await execute(actions, config.mode, gh, async (lines) => {
