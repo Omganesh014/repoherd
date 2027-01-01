@@ -51728,7 +51728,9 @@ function date4(params) {
 var list = (nums) => nums.map((n) => `#${n}`).join(", ");
 var messages = {
   help: () => "Use `/take` to claim this issue or `/release` to give it back. Put one command on its own line.",
-  assigned: (user) => `@${user}, this issue is now assigned to you. Comment \`/release\` if you can't continue, that's completely fine.`,
+  assigned: (user, welcomeMessage) => `@${user}, this issue is now assigned to you. Comment \`/release\` if you can't continue, that's completely fine.` + (welcomeMessage ? `
+
+${welcomeMessage}` : ""),
   released: (user) => `@${user}, you've been unassigned. Thanks for letting us know! Someone else can now comment \`/take\`.`,
   alreadyYours: (user) => `@${user}, this issue is already assigned to you.`,
   takenBy: (user, assignees, owner, repo) => `@${user}, this issue is already assigned to ${assignees.map((a) => `@${a}`).join(", ")}. [Pick another open issue](https://github.com/${owner}/${repo}/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee).`,
@@ -51796,6 +51798,7 @@ var ClaimsSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(true),
   max_per_user: external_exports.number().int().min(1).max(50).default(2),
   blocked_labels: external_exports.array(external_exports.string()).default([]),
+  welcome_message: external_exports.string().max(500).optional(),
   required_labels: external_exports.array(external_exports.string()).default([])
 });
 var ChecksSchema = external_exports.strictObject({
@@ -52074,7 +52077,7 @@ async function runClaims(event, config2, reader) {
   }
   const held = (await reader.openIssuesAssignedTo(user)).filter((i) => i !== n);
   if (held.length >= config2.claims.max_per_user) return reply(messages.limit(user, config2.claims.max_per_user, held));
-  return [{ type: "assign", issue: n, login: user }, ...reply(messages.assigned(user))];
+  return [{ type: "assign", issue: n, login: user }, ...reply(messages.assigned(user, config2.claims.welcome_message))];
 }
 
 // src/features/pr-size.ts
