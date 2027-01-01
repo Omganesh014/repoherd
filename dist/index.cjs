@@ -14690,11 +14690,11 @@ var require_progressevent = __commonJS({
 var require_encoding = __commonJS({
   "node_modules/undici/lib/web/fileapi/encoding.js"(exports2, module2) {
     "use strict";
-    function getEncoding(label) {
-      if (!label) {
+    function getEncoding(label2) {
+      if (!label2) {
         return "failure";
       }
-      switch (label.trim().toLowerCase()) {
+      switch (label2.trim().toLowerCase()) {
         case "unicode-1-1-utf-8":
         case "unicode11utf8":
         case "unicode20utf8":
@@ -27630,8 +27630,8 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addDetails(label, content) {
-    const element = this.wrap("details", this.wrap("summary", label) + content);
+  addDetails(label2, content) {
+    const element = this.wrap("details", this.wrap("summary", label2) + content);
     return this.addRaw(element).addEOL();
   }
   /**
@@ -45228,9 +45228,9 @@ function codePointLengthVar(doc, ctx, accessor, inDoubt) {
   doc.write(`const ${v} = typeof ${accessor} === "string" && ${inDoubt} ? ${cpLen}(${accessor}) : ${accessor}.length;`);
   return v;
 }
-function numericOperand(value, label) {
+function numericOperand(value, label2) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new ZodCompileUnsupportedError(`${label} bound of type ${typeof value}`);
+    throw new ZodCompileUnsupportedError(`${label2} bound of type ${typeof value}`);
   }
   return `${value}`;
 }
@@ -51726,7 +51726,27 @@ function date4(params) {
 
 // src/messages.ts
 var list = (nums) => nums.map((n) => `#${n}`).join(", ");
+var shellQuote = (value) => `'${value.replaceAll("'", `'"'"'`)}'`;
 var messages = {
+  missingDefaultBranch: "GitHub did not return the repository's default branch.",
+  missingPullCursor: "GitHub did not return a new cursor for the next page of pull requests.",
+  conflict: (repositoryUrl, baseRefName) => [
+    "This pull request has merge conflicts. Please rebase your branch on the latest base branch.",
+    "",
+    "With your pull request branch checked out and your changes committed, run in Bash:",
+    "",
+    "```bash",
+    `git fetch ${shellQuote(repositoryUrl)} ${shellQuote("refs/heads/" + baseRefName)} && git rebase FETCH_HEAD`,
+    "```",
+    "",
+    "If Git stops, resolve the conflicts, stage the resolved files with `git add`, and run `git rebase --continue` until the rebase finishes.",
+    "",
+    "Once it succeeds, push to your fork (assuming `origin` points to it):",
+    "",
+    "```bash",
+    "git push --force-with-lease origin HEAD",
+    "```"
+  ].join("\n"),
   help: () => "Use `/take` to claim this issue or `/release` to give it back. Put one command on its own line.",
   assigned: (user, welcomeMessage) => `@${user}, this issue is now assigned to you. Comment \`/release\` if you can't continue, that's completely fine.` + (welcomeMessage ? `
 
@@ -51810,13 +51830,21 @@ var ChecksSchema = external_exports.strictObject({
 var PrSizeSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false)
 });
+var ConflictsSchema = external_exports.strictObject({
+  enabled: external_exports.boolean().default(false)
+});
 var ConfigSchema = external_exports.strictObject({
   // shadow = only report what would happen. The safe default until a maintainer opts in.
   mode: external_exports.enum(["off", "shadow", "active"]).default("shadow"),
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
-  pr_size: PrSizeSchema.prefault({})
+  pr_size: PrSizeSchema.prefault({}),
+  conflicts: ConflictsSchema.prefault({})
 });
+async function loadConfig(event, path, reader) {
+  const ref = event.kind === "schedule" ? await reader.defaultBranch() : event.defaultBranch;
+  return parseConfig(await reader.readFile(path, ref));
+}
 function parseConfig(text) {
   const raw = text === null ? {} : (0, import_yaml.parse)(text) ?? {};
   const result = ConfigSchema.safeParse(raw);
@@ -51831,6 +51859,7 @@ function parseConfig(text) {
 var PR_ACTIONS = ["opened", "edited", "synchronize", "reopened", "ready_for_review"];
 var MAINTAINER_ROLES = ["OWNER", "MEMBER", "COLLABORATOR"];
 function toEvent(ctx) {
+  if (ctx.eventName === "schedule") return { kind: "schedule", owner: ctx.repo.owner, repo: ctx.repo.repo };
   const base = {
     owner: ctx.repo.owner,
     repo: ctx.repo.repo,
@@ -52072,12 +52101,38 @@ async function runClaims(event, config2, reader) {
   const blocked = issue3.labels.filter((l) => config2.claims.blocked_labels.some((b) => same(b, l)));
   if (blocked.length > 0) return reply(messages.blocked(user, blocked));
   const required2 = config2.claims.required_labels;
-  if (required2.length > 0 && !issue3.labels.some((label) => required2.some((r) => same(r, label)))) {
+  if (required2.length > 0 && !issue3.labels.some((label2) => required2.some((r) => same(r, label2)))) {
     return reply(messages.requiredLabels(user, required2));
   }
   const held = (await reader.openIssuesAssignedTo(user)).filter((i) => i !== n);
   if (held.length >= config2.claims.max_per_user) return reply(messages.limit(user, config2.claims.max_per_user, held));
   return [{ type: "assign", issue: n, login: user }, ...reply(messages.assigned(user, config2.claims.welcome_message))];
+}
+
+// src/features/conflicts.ts
+var label = "needs-rebase";
+var marker = "<!-- repoherd:conflicts -->";
+async function runConflicts(event, config2, reader) {
+  if (event.kind !== "schedule" || !config2.conflicts.enabled) return [];
+  const actions = [];
+  for (const pr of await reader.openPullRequests()) {
+    if (pr.isDraft || pr.authorIsBot) continue;
+    const issue3 = pr.number;
+    const labeled = pr.labels.some((name) => name.toLowerCase() === label);
+    if (pr.mergeable === "MERGEABLE" && labeled) actions.push({ type: "removeLabel", issue: issue3, label });
+    if (pr.mergeable !== "CONFLICTING") continue;
+    if (!labeled) actions.push({ type: "addLabel", issue: issue3, label });
+    if (await reader.findBotComment(issue3, marker) === null) {
+      actions.push({
+        type: "comment",
+        issue: issue3,
+        body: `${messages.conflict(pr.repositoryUrl, pr.baseRefName)}
+
+${marker}`
+      });
+    }
+  }
+  return actions;
 }
 
 // src/features/pr-size.ts
@@ -52092,10 +52147,10 @@ async function runPrSize(event, config2, reader) {
   const { number: number4, changedLines } = event.pr;
   const wanted = sizeLabel(changedLines);
   const current = (await reader.issue(number4)).labels;
-  const actions = SIZE_LABELS.filter((l) => l !== wanted && current.includes(l)).map((label) => ({
+  const actions = SIZE_LABELS.filter((l) => l !== wanted && current.includes(l)).map((label2) => ({
     type: "removeLabel",
     issue: number4,
-    label
+    label: label2
   }));
   if (!current.includes(wanted)) actions.push({ type: "addLabel", issue: number4, label: wanted });
   return actions;
@@ -52113,6 +52168,46 @@ var OctokitGitHub = class {
   repo;
   get r() {
     return { owner: this.owner, repo: this.repo };
+  }
+  async defaultBranch() {
+    const { data } = await this.octokit.rest.repos.get(this.r);
+    if (!data.default_branch) throw new Error(messages.missingDefaultBranch);
+    return data.default_branch;
+  }
+  async openPullRequests() {
+    const pulls = [];
+    let after = null;
+    do {
+      const data = await this.octokit.graphql(
+        `query($owner: String!, $repo: String!, $after: String) {
+          repository(owner: $owner, name: $repo) {
+            url
+            pullRequests(states: [OPEN], first: 50, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
+              nodes {
+                number baseRefName isDraft mergeable
+                author { __typename }
+                labels(first: 100) { nodes { name } pageInfo { hasNextPage } }
+              }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }`,
+        { ...this.r, after }
+      );
+      for (const { author, labels, ...pr } of data.repository.pullRequests.nodes) {
+        pulls.push({
+          ...pr,
+          repositoryUrl: data.repository.url,
+          authorIsBot: author?.__typename === "Bot",
+          labels: labels.pageInfo.hasNextPage ? (await this.issue(pr.number)).labels : labels.nodes.map((l) => l.name)
+        });
+      }
+      const page = data.repository.pullRequests.pageInfo;
+      if (!page.hasNextPage) break;
+      if (!page.endCursor || page.endCursor === after) throw new Error(messages.missingPullCursor);
+      after = page.endCursor;
+    } while (after);
+    return pulls;
   }
   /** File text at `ref`, or null if it does not exist. */
   async readFile(path, ref) {
@@ -52160,13 +52255,13 @@ var OctokitGitHub = class {
     const here = `${this.owner}/${this.repo}`.toLowerCase();
     return nodes.filter((n) => n.repository.nameWithOwner.toLowerCase() === here).map((n) => n.number);
   }
-  async findBotComment(issue3, marker) {
+  async findBotComment(issue3, marker2) {
     const comments = await this.octokit.paginate(this.octokit.rest.issues.listComments, {
       ...this.r,
       issue_number: issue3,
       per_page: 100
     });
-    const found = comments.find((c) => c.user?.type === "Bot" && c.body?.includes(marker));
+    const found = comments.find((c) => c.user?.type === "Bot" && c.body?.includes(marker2));
     return found ? found.id : null;
   }
   async comment(issue3, body) {
@@ -52185,12 +52280,12 @@ var OctokitGitHub = class {
       // GitHub's limit
     });
   }
-  async addLabel(issue3, label) {
-    await this.octokit.rest.issues.addLabels({ ...this.r, issue_number: issue3, labels: [label] });
+  async addLabel(issue3, label2) {
+    await this.octokit.rest.issues.addLabels({ ...this.r, issue_number: issue3, labels: [label2] });
   }
-  async removeLabel(issue3, label) {
+  async removeLabel(issue3, label2) {
     try {
-      await this.octokit.rest.issues.removeLabel({ ...this.r, issue_number: issue3, name: label });
+      await this.octokit.rest.issues.removeLabel({ ...this.r, issue_number: issue3, name: label2 });
     } catch (e) {
       if (e?.status !== 404) throw e;
     }
@@ -52218,13 +52313,14 @@ async function main() {
     return;
   }
   const gh = new OctokitGitHub(getOctokit(token), event.owner, event.repo);
-  const config2 = parseConfig(await gh.readFile(configPath, event.defaultBranch));
+  const config2 = await loadConfig(event, configPath, gh);
   info(`repoherd: mode=${config2.mode}, event=${event.kind}`);
   if (config2.mode === "off") return;
   const actions = [
     ...await runClaims(event, config2, gh),
     ...await runChecks(event, config2, gh),
-    ...await runPrSize(event, config2, gh)
+    ...await runPrSize(event, config2, gh),
+    ...await runConflicts(event, config2, gh)
   ];
   await execute(actions, config2.mode, gh, async (lines) => {
     lines.forEach((l) => info(l));
