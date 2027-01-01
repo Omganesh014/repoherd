@@ -51780,6 +51780,8 @@ ${welcomeMessage}` : ""),
   titleTooShort: (min) => `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
   linkedIssueFound: (issues) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () => "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  sourceBranchOk: () => "Source branch looks good.",
+  sourceBranchBlocked: (branch) => `Please don't open pull requests from your fork's \`${branch}\` branch. Move your changes to a new branch (\`git checkout -b my-change\`), push it, and open a new pull request.`,
   duplicatePrNone: () => "No other open pull request closes the same issue.",
   duplicatePrFound: (others) => `Already being worked on in ${others.map((o) => `#${o.number} by @${o.author}`).join(", ")}. Talk to each other in the linked issue and agree on one pull request, then close the other.`,
   authorAssignedNoIssues: () => "No linked issues to check.",
@@ -51871,6 +51873,22 @@ var linkedIssue = defineCheck({
   }
 });
 
+// src/checks/source-branch.ts
+var sourceBranch = defineCheck({
+  id: "source_branch",
+  title: "Source branch",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false),
+    blocked: external_exports.array(external_exports.string()).default(["main", "master"])
+  }),
+  async run(pr, config2) {
+    if (pr.fromFork && config2.blocked.includes(pr.headBranch)) {
+      return { passed: false, message: messages.sourceBranchBlocked(pr.headBranch) };
+    }
+    return { passed: true, message: messages.sourceBranchOk() };
+  }
+});
+
 // src/checks/template-filled.ts
 var normalize = (text) => text.trim().toLowerCase();
 function filledSections(body) {
@@ -51957,6 +51975,7 @@ var titleLength = defineCheck({
 // src/checks/index.ts
 var CHECKS = [
   linkedIssue,
+  sourceBranch,
   duplicatePr,
   authorAssigned,
   templateFilled,
@@ -52054,6 +52073,8 @@ function toEvent(ctx) {
         author: String(pr.user?.login ?? ""),
         authorIsMaintainer: MAINTAINER_ROLES.includes(pr.author_association),
         headSha: String(pr.head?.sha ?? ""),
+        headBranch: String(pr.head?.ref ?? ""),
+        fromFork: pr.head?.repo == null || pr.head.repo.full_name !== pr.base?.repo?.full_name,
         changedLines: Number(pr.additions ?? 0) + Number(pr.deletions ?? 0),
         baseBranch: String(pr.base?.ref ?? "")
       }
