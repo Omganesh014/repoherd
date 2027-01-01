@@ -52035,6 +52035,38 @@ var CHECKS = [
   titleLength
 ];
 
+// src/presets/swoc.ts
+var swoc = {
+  claims: {
+    required_labels: ["SWoC27"]
+  },
+  checks: {
+    author_assigned: { enabled: true },
+    duplicate_pr: { enabled: true }
+  }
+};
+
+// src/presets/index.ts
+var PRESET_NAMES = ["swoc"];
+var PRESETS = {
+  swoc
+};
+function isPlainObject4(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function mergePreset(defaults2, overrides) {
+  const out = { ...defaults2 };
+  for (const [key, value] of Object.entries(overrides)) {
+    const base = out[key];
+    if (isPlainObject4(base) && isPlainObject4(value)) {
+      out[key] = mergePreset(base, value);
+    } else if (value !== void 0) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
 // src/config.ts
 var StaleClaimsSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false),
@@ -52084,6 +52116,7 @@ var KindLabelsSchema = external_exports.strictObject({
 var ConfigSchema = external_exports.strictObject({
   // shadow = only report what would happen. The safe default until a maintainer opts in.
   mode: external_exports.enum(["off", "shadow", "active"]).default("shadow"),
+  program: external_exports.enum(PRESET_NAMES).optional(),
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
@@ -52100,7 +52133,20 @@ async function loadConfig(event, path, reader) {
 }
 function parseConfig(text) {
   const raw = text === null ? {} : (0, import_yaml.parse)(text) ?? {};
-  const result = ConfigSchema.safeParse(raw);
+  let candidate = raw;
+  if (typeof raw === "object" && raw !== null && !Array.isArray(raw) && "program" in raw && raw.program !== void 0) {
+    const program = raw.program;
+    if (typeof program !== "string" || !(program in PRESETS)) {
+      throw new Error(
+        `Invalid repoherd config: program: unknown preset ${JSON.stringify(program)} (expected one of: ${PRESET_NAMES.join(", ")})`
+      );
+    }
+    candidate = mergePreset(
+      PRESETS[program],
+      raw
+    );
+  }
+  const result = ConfigSchema.safeParse(candidate);
   if (!result.success) {
     const problems = result.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
     throw new Error(`Invalid repoherd config: ${problems}`);
