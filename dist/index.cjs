@@ -51839,6 +51839,7 @@ var ConfigSchema = external_exports.strictObject({
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
+  path_labels: external_exports.record(external_exports.string().min(1), external_exports.array(external_exports.string().min(1))).default({}),
   conflicts: ConflictsSchema.prefault({})
 });
 async function loadConfig(event, path, reader) {
@@ -52156,6 +52157,24 @@ async function runPrSize(event, config2, reader) {
   return actions;
 }
 
+// src/features/path-labels.ts
+async function runPathLabels(event, config2, reader) {
+  if (event.kind !== "pull_request" || event.authorIsBot) return [];
+  const rules = Object.entries(config2.path_labels);
+  if (rules.length === 0) return [];
+  const { number: number4 } = event.pr;
+  const files = await reader.changedFiles(number4);
+  const current = (await reader.issue(number4)).labels;
+  const actions = [];
+  for (const [label2, prefixes] of rules) {
+    if (current.includes(label2)) continue;
+    if (files.some((file2) => prefixes.some((prefix) => file2.startsWith(prefix)))) {
+      actions.push({ type: "addLabel", issue: number4, label: label2 });
+    }
+  }
+  return actions;
+}
+
 // src/github.ts
 var OctokitGitHub = class {
   constructor(octokit, owner, repo) {
@@ -52230,6 +52249,14 @@ var OctokitGitHub = class {
       assignees: (data.assignees ?? []).map((a) => a.login),
       labels: data.labels.map((l) => typeof l === "string" ? l : l.name ?? "")
     };
+  }
+  async changedFiles(pr) {
+    const files = await this.octokit.paginate(this.octokit.rest.pulls.listFiles, {
+      ...this.r,
+      pull_number: pr,
+      per_page: 100
+    });
+    return files.map((file2) => file2.filename);
   }
   async openIssuesAssignedTo(login) {
     const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
@@ -52320,6 +52347,7 @@ async function main() {
     ...await runClaims(event, config2, gh),
     ...await runChecks(event, config2, gh),
     ...await runPrSize(event, config2, gh),
+    ...await runPathLabels(event, config2, gh),
     ...await runConflicts(event, config2, gh)
   ];
   await execute(actions, config2.mode, gh, async (lines) => {
