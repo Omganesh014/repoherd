@@ -13,6 +13,7 @@ export function fakeReader(overrides: Partial<Reader> = {}): Reader {
     issue: async () => openIssue,
     changedFiles: async () => [],
     openIssuesAssignedTo: async () => [],
+    pullRequestCommits: async () => [],
     openPullRequestsBy: async () => [],
     linkedIssues: async () => [],
     openPullRequestsClosing: async () => [],

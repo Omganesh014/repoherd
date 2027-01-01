@@ -18,6 +18,9 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        signed_off: {
+          enabled: false,
+        },
         max_open_prs: {
           enabled: false,
           max: 3,
@@ -135,6 +138,10 @@ describe("parseConfig", () => {
 
   it.each([0, 51, 1.5])("rejects invalid open PR limit %s", (max) => {
     expect(() => parseConfig(`checks:\n  max_open_prs:\n    max: ${max}`)).toThrow(/max_open_prs/);
+  });
+
+  it("requires a boolean for signed_off.enabled", () => {
+    expect(() => parseConfig("checks:\n  signed_off:\n    enabled: 1")).toThrow(/signed_off/);
   });
 
   it("rejects typos and bad values with a readable message", () => {

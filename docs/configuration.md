@@ -18,6 +18,8 @@ checks:
   skip_maintainers: true # don't check pull requests by maintainers (default true)
   linked_issue:
     enabled: true # default true
+  signed_off:
+    enabled: true # default false
   max_open_prs:
     enabled: true # default false
     max: 3 # 1 to 50, default 3
@@ -61,6 +63,7 @@ RepoHerd runs every enabled check and sets one status, `repoherd/checks`. If som
 | Check               | What it checks                                                                                                                       | Options                                                              | Default |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------- |
 | `linked_issue`      | The pull request closes at least one issue in the repository.                                                                        | `enabled`                                                            | on      |
+| `signed_off`        | Every non-merge commit has a `Signed-off-by: Name <email>` line. Use `git commit -s` to add it.                                      | `enabled`                                                            | off     |
 | `max_open_prs`      | The author has at most `max` open pull requests here, including this one.                                                            | `enabled`, `max` (1 to 50)                                           | off, 3  |
 | `source_branch`     | Pull requests from a fork do not come from `main`/`master`.                                                                          | `enabled`, `blocked`                                                 | off     |
 | `duplicate_pr`      | No other open pull request, drafts included, closes the same issue.                                                                  | `enabled`                                                            | off     |
@@ -71,6 +74,7 @@ RepoHerd runs every enabled check and sets one status, `repoherd/checks`. If som
 | `blocked_files`     | No configured blocked paths are changed.                                                                                             | `enabled`, `paths`                                                   | off     |
 | `title_length`      | The trimmed title meets the minimum length.                                                                                          | `enabled`, `min_length` (positive integer, default 10)               | off     |
 
+GitHub only lists the first 250 commits of a pull request, so `signed_off` skips commits beyond that limit.
 For example, require contributors to describe their changes and how they tested them:
 
 ```yaml
