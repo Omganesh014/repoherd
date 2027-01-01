@@ -3,6 +3,7 @@
   "type": "object",
   "properties": {
     "mode": { "default": "shadow", "type": "string", "enum": ["off", "shadow", "active"] },
+    "program": { "type": "string", "enum": ["swoc"] },
     "claims": {
       "default": {},
       "type": "object",
