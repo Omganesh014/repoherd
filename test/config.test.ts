@@ -18,6 +18,10 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        blocked_files: {
+          enabled: false,
+          paths: [],
+        },
         title_length: {
           enabled: false,
           min_length: 10,
@@ -65,6 +69,20 @@ describe("parseConfig", () => {
     expect(() => parseConfig("path_labels:\n  docs: [123]")).toThrow(/path_labels/);
     expect(() => parseConfig('path_labels:\n  docs: [""]')).toThrow(/path_labels/);
     expect(() => parseConfig('path_labels:\n  "": [docs/]')).toThrow(/path_labels/);
+  });
+
+  it("accepts blocked file configuration", () => {
+    const c = parseConfig("checks:\n  blocked_files:\n    enabled: true\n    paths: [dist/, package-lock.json]");
+    expect(c.checks).toMatchObject({
+      blocked_files: {
+        enabled: true,
+        paths: ["dist/", "package-lock.json"],
+      },
+    });
+  });
+
+  it("rejects empty blocked paths", () => {
+    expect(() => parseConfig('checks:\n  blocked_files:\n    paths: [""]')).toThrow(/blocked_files/);
   });
 
   it("rejects typos and bad values with a readable message", () => {

@@ -1,5 +1,8 @@
 // Every user-facing string lives here, so wording stays consistent and can be translated later.
 
+/** Text from a pull request as inline code that can't break out of the summary table. */
+const code = (text: string) => `\`${text.replace(/[`|\s]+/g, " ")}\``;
+
 const list = (nums: number[]) => nums.map((n) => `#${n}`).join(", ");
 
 // A branch name can contain shell metacharacters, including single quotes.
@@ -77,4 +80,10 @@ export const messages = {
   linkedIssueFound: (issues: number[]) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () =>
     "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  blockedFilesOk: () => "No blocked files changed.",
+  blockedFilesFound: (files: string[]) => {
+    const shown = files.slice(0, 5).map(code).join(", ");
+    const remaining = files.length > 5 ? ` and ${files.length - 5} more` : "";
+    return `Blocked files changed: ${shown}${remaining}. To undo a change, run \`git checkout <base branch> -- <file>\`, or delete the file if it is new. Then commit and push.`;
+  },
 };
