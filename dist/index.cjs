@@ -52076,6 +52076,9 @@ var NeedsInfoSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false),
   min_length: external_exports.int().positive().default(30)
 });
+var KindLabelsSchema = external_exports.strictObject({
+  enabled: external_exports.boolean().default(false)
+});
 var ConfigSchema = external_exports.strictObject({
   // shadow = only report what would happen. The safe default until a maintainer opts in.
   mode: external_exports.enum(["off", "shadow", "active"]).default("shadow"),
@@ -52084,6 +52087,7 @@ var ConfigSchema = external_exports.strictObject({
   pr_size: PrSizeSchema.prefault({}),
   needs_info: NeedsInfoSchema.prefault({}),
   thank_first_merge: ThankFirstMergeSchema.prefault({}),
+  kind_labels: KindLabelsSchema.prefault({}),
   reviewers: external_exports.array(external_exports.string()).default([]),
   path_labels: external_exports.record(external_exports.string().min(1), external_exports.array(external_exports.string().min(1))).default({}),
   conflicts: ConflictsSchema.prefault({})
@@ -52431,6 +52435,67 @@ ${marker}`
       });
     }
   }
+  return actions;
+}
+
+// src/classify.ts
+var KINDS = ["sensitive", "code", "tests", "docs"];
+var DEPENDENCY_FILES = /* @__PURE__ */ new Set([
+  "package.json",
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "bun.lockb",
+  "pyproject.toml",
+  "setup.py",
+  "setup.cfg",
+  "pipfile",
+  "go.mod",
+  "go.sum",
+  "cargo.toml",
+  "gemfile",
+  "composer.json",
+  "pom.xml",
+  "build.gradle",
+  "build.gradle.kts"
+]);
+function isDependencyFile(name) {
+  return DEPENDENCY_FILES.has(name) || name.endsWith(".lock") || /^requirements.*\.txt$/.test(name);
+}
+function kindOf(file2) {
+  const folders = file2.toLowerCase().split("/");
+  const name = folders.pop() ?? "";
+  if (folders[0] === ".github" || isDependencyFile(name)) return "sensitive";
+  if (folders.includes("test") || folders.includes("tests") || /\.(test|spec)\./.test(name)) return "tests";
+  if (/\.(md|markdown|rst|adoc)$/.test(name)) return "docs";
+  return "code";
+}
+function classify(files) {
+  const found = files.map(kindOf);
+  return KINDS.find((kind) => found.includes(kind)) ?? "code";
+}
+
+// src/features/kind-labels.ts
+var KIND_LABELS = ["kind: docs", "kind: tests", "kind: code", "kind: sensitive"];
+var LABEL_BY_KIND = {
+  docs: "kind: docs",
+  tests: "kind: tests",
+  code: "kind: code",
+  sensitive: "kind: sensitive"
+};
+async function runKindLabels(event, config2, reader) {
+  if (event.kind !== "pull_request" || !config2.kind_labels.enabled || event.authorIsBot) return [];
+  const { number: number4 } = event.pr;
+  const files = await reader.changedFiles(number4);
+  const wanted = LABEL_BY_KIND[classify(files)];
+  const current = (await reader.issue(number4)).labels;
+  const actions = KIND_LABELS.filter((l) => l !== wanted && current.includes(l)).map((label2) => ({
+    type: "removeLabel",
+    issue: number4,
+    label: label2
+  }));
+  if (!current.includes(wanted)) actions.push({ type: "addLabel", issue: number4, label: wanted });
   return actions;
 }
 
@@ -52844,6 +52909,7 @@ async function main() {
     ...await runPrSize(event, config2, gh),
     ...await runNeedsInfo(event, config2, gh),
     ...await runThanks(event, config2, gh),
+    ...await runKindLabels(event, config2, gh),
     ...await runPathLabels(event, config2, gh),
     ...await runConflicts(event, config2, gh),
     ...await runStaleClaims(event, config2, gh),
