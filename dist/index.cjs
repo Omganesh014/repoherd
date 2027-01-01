@@ -31962,6 +31962,8 @@ function describe(a) {
       return `remove label "${a.label}" from #${a.issue}`;
     case "status":
       return `set status ${a.context} = ${a.state} on ${a.sha.slice(0, 7)}: ${a.description}`;
+    case "requestReview":
+      return `request review from @${a.login} on #${a.issue}`;
   }
 }
 async function execute(actions, mode, writer, report) {
@@ -31990,6 +31992,9 @@ async function execute(actions, mode, writer, report) {
         break;
       case "status":
         await writer.setStatus(a.sha, a.state, a.description, a.context);
+        break;
+      case "requestReview":
+        await writer.requestReviewers(a.issue, [a.login]);
         break;
       case "assign": {
         const assignees = await writer.assign(a.issue, a.login);
@@ -51776,6 +51781,10 @@ ${welcomeMessage}` : ""),
   checksStatusSkippedBot: "Not checked: opened by a bot",
   checksStatusSkippedMaintainer: "Not checked: opened by a maintainer",
   checksStatusFailed: (failed) => `Failing: ${failed.join(", ")}`,
+  allSignedOff: () => "All non-merge commits are signed off.",
+  missingSignOff: (ids) => `Missing sign-off on ${ids.join(", ")}. Use \`git rebase --signoff\` to add a \`Signed-off-by: Name <email>\` line to each commit.`,
+  openPrCount: (count, max) => `Open pull requests: ${count} of ${max} allowed.`,
+  tooManyOpenPrs: (numbers, max) => `Your open pull requests (${list(numbers)}) exceed the limit of ${max}. Please finish one first.`,
   titleLengthOk: () => "Title looks good.",
   titleTooShort: (min) => `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
   linkedIssueFound: (issues) => `Closes ${list(issues)}.`,
@@ -51870,6 +51879,36 @@ var linkedIssue = defineCheck({
   async run(pr, _config, reader) {
     const issues = await reader.linkedIssues(pr.number);
     return issues.length > 0 ? { passed: true, message: messages.linkedIssueFound(issues) } : { passed: false, message: messages.linkedIssueMissing() };
+  }
+});
+
+// src/checks/signed-off.ts
+var signOff = /^Signed-off-by:[ \t]+[^\s<>]+(?:[ \t]+[^\s<>]+)*[ \t]+<[^<>\s@]+@[^<>\s@]+>[ \t]*$/im;
+var signedOff = defineCheck({
+  id: "signed_off",
+  title: "Commit sign-off",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false)
+  }),
+  async run(pr, _config, reader) {
+    const commits = await reader.pullRequestCommits(pr.number);
+    const missing = commits.filter((c) => !c.isMerge && !signOff.test(c.message)).map((c) => c.sha.slice(0, 7));
+    return missing.length === 0 ? { passed: true, message: messages.allSignedOff() } : { passed: false, message: messages.missingSignOff(missing) };
+  }
+});
+
+// src/checks/max-open-prs.ts
+var maxOpenPrs = defineCheck({
+  id: "max_open_prs",
+  title: "Open pull requests",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false),
+    max: external_exports.number().int().min(1).max(50).default(3)
+  }),
+  async run(pr, { max }, reader) {
+    const open3 = await reader.openPullRequestsBy(pr.author);
+    const numbers = open3.includes(pr.number) ? open3 : [...open3, pr.number];
+    return numbers.length <= max ? { passed: true, message: messages.openPrCount(numbers.length, max) } : { passed: false, message: messages.tooManyOpenPrs(numbers, max) };
   }
 });
 
@@ -51975,6 +52014,8 @@ var titleLength = defineCheck({
 // src/checks/index.ts
 var CHECKS = [
   linkedIssue,
+  signedOff,
+  maxOpenPrs,
   sourceBranch,
   duplicatePr,
   authorAssigned,
@@ -52016,6 +52057,7 @@ var ConfigSchema = external_exports.strictObject({
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
+  reviewers: external_exports.array(external_exports.string()).default([]),
   path_labels: external_exports.record(external_exports.string().min(1), external_exports.array(external_exports.string().min(1))).default({}),
   conflicts: ConflictsSchema.prefault({})
 });
@@ -52064,6 +52106,9 @@ function toEvent(ctx) {
     return {
       ...base,
       kind: "pull_request",
+      action: p.action,
+      requestedReviewers: (pr.requested_reviewers ?? []).map((r) => String(r.login ?? "")),
+      requestedTeams: (pr.requested_teams ?? []).map((t) => String(t.slug ?? t.name ?? "")),
       isDraft: Boolean(pr.draft),
       authorIsBot: pr.user?.type === "Bot",
       pr: {
@@ -52337,6 +52382,25 @@ async function runPrSize(event, config2, reader) {
   return actions;
 }
 
+// src/features/reviewers.ts
+async function runReviewers(event, config2, _reader) {
+  if (config2.reviewers.length === 0 || event.kind !== "pull_request") return [];
+  if (event.action !== "opened" && event.action !== "ready_for_review") return [];
+  if (event.isDraft || event.authorIsBot) return [];
+  if (event.requestedReviewers.length > 0 || event.requestedTeams.length > 0) return [];
+  const { number: number4, author } = event.pr;
+  const list2 = config2.reviewers;
+  const authorLower = author.toLowerCase();
+  const start = number4 % list2.length;
+  for (let i = 0; i < list2.length; i++) {
+    const candidate = list2[(start + i) % list2.length];
+    if (candidate.toLowerCase() !== authorLower) {
+      return [{ type: "requestReview", issue: number4, login: candidate }];
+    }
+  }
+  return [];
+}
+
 // src/features/path-labels.ts
 async function runPathLabels(event, config2, reader) {
   if (event.kind !== "pull_request" || event.authorIsBot) return [];
@@ -52451,6 +52515,23 @@ var OctokitGitHub = class {
     });
     return items.filter((i) => !i.pull_request).map((i) => i.number);
   }
+  async pullRequestCommits(pr) {
+    const commits = await this.octokit.paginate(this.octokit.rest.pulls.listCommits, {
+      ...this.r,
+      pull_number: pr,
+      per_page: 100
+    });
+    return commits.map((c) => ({ sha: c.sha, message: c.commit.message, isMerge: c.parents.length > 1 }));
+  }
+  async openPullRequestsBy(login) {
+    const pulls = await this.octokit.paginate(this.octokit.rest.pulls.list, {
+      ...this.r,
+      state: "open",
+      per_page: 100
+    });
+    const author = login.toLowerCase();
+    return pulls.filter((p) => p.user?.login.toLowerCase() === author).map((p) => p.number);
+  }
   async linkedIssues(pr) {
     const data = await this.octokit.graphql(
       `query($owner: String!, $repo: String!, $pr: Int!) {
@@ -52529,6 +52610,9 @@ var OctokitGitHub = class {
   async unassign(issue3, login) {
     await this.octokit.rest.issues.removeAssignees({ ...this.r, issue_number: issue3, assignees: [login] });
   }
+  async requestReviewers(pr, reviewers) {
+    await this.octokit.rest.pulls.requestReviewers({ ...this.r, pull_number: pr, reviewers });
+  }
 };
 
 // src/main.ts
@@ -52549,7 +52633,9 @@ async function main() {
     ...await runChecks(event, config2, gh),
     ...await runPrSize(event, config2, gh),
     ...await runPathLabels(event, config2, gh),
-    ...await runConflicts(event, config2, gh)
+    ...await runConflicts(event, config2, gh),
+    // Last: GitHub errors if a requested reviewer lacks repo access, and execute stops at the first failure.
+    ...await runReviewers(event, config2, gh)
   ];
   await execute(actions, config2.mode, gh, async (lines) => {
     lines.forEach((l) => info(l));

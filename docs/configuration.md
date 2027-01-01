@@ -22,6 +22,11 @@ checks:
   skip_maintainers: true # don't check pull requests by maintainers (default true)
   linked_issue:
     enabled: true # default true
+  signed_off:
+    enabled: true # default false
+  max_open_prs:
+    enabled: true # default false
+    max: 3 # 1 to 50, default 3
   duplicate_pr:
     enabled: true # default false
   author_assigned:
@@ -35,12 +40,27 @@ pr_size:
   small_max: 50
   medium_max: 250
 
+reviewers: # turn-taking PR reviewer rotation (default empty / off)
+  - alice
+  - bob
+
 path_labels:
   docs: [docs/, README.md]
   frontend: [frontend/]
+
 conflicts:
   enabled: true # default false
 ```
+
+## Autocomplete in your editor
+
+Add this as the first line of `.github/repoherd.yml`:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Viranshul-P/repoherd/main/schema.json
+```
+
+Your editor then suggests option names and values, and underlines typos. In VS Code this needs the [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml).
 
 ## Issue claims: `claims`
 
@@ -71,6 +91,8 @@ RepoHerd runs every enabled check and sets one status, `repoherd/checks`. If som
 | Check               | What it checks                                                                                                                       | Options                                                              | Default |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------- |
 | `linked_issue`      | The pull request closes at least one issue in the repository.                                                                        | `enabled`                                                            | on      |
+| `signed_off`        | Every non-merge commit has a `Signed-off-by: Name <email>` line. Use `git commit -s` to add it.                                      | `enabled`                                                            | off     |
+| `max_open_prs`      | The author has at most `max` open pull requests here, including this one.                                                            | `enabled`, `max` (1 to 50)                                           | off, 3  |
 | `source_branch`     | Pull requests from a fork do not come from `main`/`master`.                                                                          | `enabled`, `blocked`                                                 | off     |
 | `duplicate_pr`      | No other open pull request, drafts included, closes the same issue.                                                                  | `enabled`                                                            | off     |
 | `author_assigned`   | The author is assigned to every issue the pull request closes. Passes when no issue is linked; use `linked_issue` to require a link. | `enabled`                                                            | off     |
@@ -80,6 +102,7 @@ RepoHerd runs every enabled check and sets one status, `repoherd/checks`. If som
 | `blocked_files`     | No configured blocked paths are changed.                                                                                             | `enabled`, `paths`                                                   | off     |
 | `title_length`      | The trimmed title meets the minimum length.                                                                                          | `enabled`, `min_length` (positive integer, default 10)               | off     |
 
+GitHub only lists the first 250 commits of a pull request, so `signed_off` skips commits beyond that limit.
 For example, require contributors to describe their changes and how they tested them:
 
 ```yaml
@@ -114,6 +137,12 @@ and `small_max` must be less than `medium_max`.
 
 The small and medium limits are inclusive. Pull requests exceeding
 `medium_max` receive the `size: L` label.
+
+## Reviewers: `reviewers`
+
+Requests one reviewer per pull request in turn (`reviewers[prNumber % reviewers.length]`), skipping the pull request author (case-insensitive). It defaults to `[]` (disabled).
+
+RepoHerd does nothing if the pull request is a draft, opened by a bot, is not `opened` or `ready_for_review`, already has a requested reviewer or requested team, or if the author is the only entry in `reviewers`. This feature runs last so a username without repository access cannot block checks or labels.
 
 ## Path labels: `path_labels`
 

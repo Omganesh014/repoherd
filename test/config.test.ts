@@ -23,6 +23,13 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        signed_off: {
+          enabled: false,
+        },
+        max_open_prs: {
+          enabled: false,
+          max: 3,
+        },
         source_branch: {
           enabled: false,
           blocked: ["main", "master"],
@@ -59,6 +66,7 @@ describe("parseConfig", () => {
         small_max: 50,
         medium_max: 250,
       },
+      reviewers: [],
       path_labels: {},
       conflicts: {
         enabled: false,
@@ -160,6 +168,14 @@ describe("parseConfig", () => {
       /release_after_days must be 0 or greater than remind_after_days/,
     );
     expect(() => parseConfig("claims:\n  stale:\n    max_issues_per_run: 50")).toThrow(/claims\.stale/);
+  });
+
+  it.each([0, 51, 1.5])("rejects invalid open PR limit %s", (max) => {
+    expect(() => parseConfig(`checks:\n  max_open_prs:\n    max: ${max}`)).toThrow(/max_open_prs/);
+  });
+
+  it("requires a boolean for signed_off.enabled", () => {
+    expect(() => parseConfig("checks:\n  signed_off:\n    enabled: 1")).toThrow(/signed_off/);
   });
 
   it("rejects typos and bad values with a readable message", () => {

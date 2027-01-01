@@ -27,6 +27,12 @@ interface PullRequestPage {
   };
 }
 
+export interface PullRequestCommit {
+  sha: string;
+  message: string;
+  isMerge: boolean;
+}
+
 export interface IssueState {
   state: "open" | "closed";
   isPullRequest: boolean;
@@ -74,6 +80,8 @@ export interface Reader {
   openAssignedIssues(): Promise<AssignedIssue[]>;
   /** Relevant `assigned` and `commented` timeline events for one issue in a single paginated read. */
   issueTimeline(issue: number): Promise<TimelineEvent[]>;
+  pullRequestCommits(pr: number): Promise<PullRequestCommit[]>;
+  openPullRequestsBy(login: string): Promise<number[]>;
   /** Issues in this repo that the PR will close (`Closes #12`, or linked in the sidebar). */
   linkedIssues(pr: number): Promise<number[]>;
   /** Open PRs in this repo that will close the issue, drafts included. */
@@ -228,6 +236,25 @@ export class OctokitGitHub implements Reader, Writer {
     return events;
   }
 
+  async pullRequestCommits(pr: number): Promise<PullRequestCommit[]> {
+    const commits = await this.octokit.paginate(this.octokit.rest.pulls.listCommits, {
+      ...this.r,
+      pull_number: pr,
+      per_page: 100,
+    });
+    return commits.map((c) => ({ sha: c.sha, message: c.commit.message, isMerge: c.parents.length > 1 }));
+  }
+
+  async openPullRequestsBy(login: string): Promise<number[]> {
+    const pulls = await this.octokit.paginate(this.octokit.rest.pulls.list, {
+      ...this.r,
+      state: "open",
+      per_page: 100,
+    });
+    const author = login.toLowerCase();
+    return pulls.filter((p) => p.user?.login.toLowerCase() === author).map((p) => p.number);
+  }
+
   async linkedIssues(pr: number): Promise<number[]> {
     // GraphQL knows every closing reference GitHub recognises, including sidebar links.
     const data: any = await this.octokit.graphql(
@@ -317,5 +344,9 @@ export class OctokitGitHub implements Reader, Writer {
 
   async unassign(issue: number, login: string): Promise<void> {
     await this.octokit.rest.issues.removeAssignees({ ...this.r, issue_number: issue, assignees: [login] });
+  }
+
+  async requestReviewers(pr: number, reviewers: string[]): Promise<void> {
+    await this.octokit.rest.pulls.requestReviewers({ ...this.r, pull_number: pr, reviewers });
   }
 }

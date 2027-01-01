@@ -100,6 +100,9 @@ describe("toEvent", () => {
       owner: "o",
       repo: "r",
       defaultBranch: "trunk",
+      action: "synchronize",
+      requestedReviewers: [],
+      requestedTeams: [],
       isDraft: true,
       authorIsBot: false,
       pr: {
