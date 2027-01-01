@@ -51776,6 +51776,8 @@ ${welcomeMessage}` : ""),
   checksStatusSkippedBot: "Not checked: opened by a bot",
   checksStatusSkippedMaintainer: "Not checked: opened by a maintainer",
   checksStatusFailed: (failed) => `Failing: ${failed.join(", ")}`,
+  openPrCount: (count, max) => `Open pull requests: ${count} of ${max} allowed.`,
+  tooManyOpenPrs: (numbers, max) => `Your open pull requests (${list(numbers)}) exceed the limit of ${max}. Please finish one first.`,
   titleLengthOk: () => "Title looks good.",
   titleTooShort: (min) => `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
   linkedIssueFound: (issues) => `Closes ${list(issues)}.`,
@@ -51870,6 +51872,21 @@ var linkedIssue = defineCheck({
   async run(pr, _config, reader) {
     const issues = await reader.linkedIssues(pr.number);
     return issues.length > 0 ? { passed: true, message: messages.linkedIssueFound(issues) } : { passed: false, message: messages.linkedIssueMissing() };
+  }
+});
+
+// src/checks/max-open-prs.ts
+var maxOpenPrs = defineCheck({
+  id: "max_open_prs",
+  title: "Open pull requests",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false),
+    max: external_exports.number().int().min(1).max(50).default(3)
+  }),
+  async run(pr, { max }, reader) {
+    const open3 = await reader.openPullRequestsBy(pr.author);
+    const numbers = open3.includes(pr.number) ? open3 : [...open3, pr.number];
+    return numbers.length <= max ? { passed: true, message: messages.openPrCount(numbers.length, max) } : { passed: false, message: messages.tooManyOpenPrs(numbers, max) };
   }
 });
 
@@ -51975,6 +51992,7 @@ var titleLength = defineCheck({
 // src/checks/index.ts
 var CHECKS = [
   linkedIssue,
+  maxOpenPrs,
   sourceBranch,
   duplicatePr,
   authorAssigned,
@@ -52450,6 +52468,15 @@ var OctokitGitHub = class {
       per_page: 100
     });
     return items.filter((i) => !i.pull_request).map((i) => i.number);
+  }
+  async openPullRequestsBy(login) {
+    const pulls = await this.octokit.paginate(this.octokit.rest.pulls.list, {
+      ...this.r,
+      state: "open",
+      per_page: 100
+    });
+    const author = login.toLowerCase();
+    return pulls.filter((p) => p.user?.login.toLowerCase() === author).map((p) => p.number);
   }
   async linkedIssues(pr) {
     const data = await this.octokit.graphql(
