@@ -51780,6 +51780,8 @@ ${welcomeMessage}` : ""),
   titleTooShort: (min) => `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
   linkedIssueFound: (issues) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () => "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  duplicatePrNone: () => "No other open pull request closes the same issue.",
+  duplicatePrFound: (others) => `Already being worked on in ${others.map((o) => `#${o.number} by @${o.author}`).join(", ")}. Talk to each other in the linked issue and agree on one pull request, then close the other.`,
   authorAssignedNoIssues: () => "No linked issues to check.",
   authorAssignedOk: (issues) => `The author is assigned to ${list(issues)}.`,
   authorAssignedMissing: (issues) => `The author is not assigned to ${list(issues)}. Comment \`/take\` on each issue first, or ask the current assignee.`,
@@ -51799,6 +51801,21 @@ ${welcomeMessage}` : ""),
 
 // src/checks/types.ts
 var defineCheck = (check2) => check2;
+
+// src/checks/duplicate-pr.ts
+var duplicatePr = defineCheck({
+  id: "duplicate_pr",
+  title: "Duplicate pull request",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false)
+  }),
+  async run(pr, _config, reader) {
+    const issues = await reader.linkedIssues(pr.number);
+    const found = (await Promise.all(issues.map((n) => reader.openPullRequestsClosing(n)))).flat();
+    const others = new Map(found.filter((o) => o.number !== pr.number).map((o) => [o.number, o]));
+    return others.size === 0 ? { passed: true, message: messages.duplicatePrNone() } : { passed: false, message: messages.duplicatePrFound([...others.values()]) };
+  }
+});
 
 // src/checks/author-assigned.ts
 var authorAssigned = defineCheck({
@@ -51940,6 +51957,7 @@ var titleLength = defineCheck({
 // src/checks/index.ts
 var CHECKS = [
   linkedIssue,
+  duplicatePr,
   authorAssigned,
   templateFilled,
   maxChangedLines,
@@ -52426,6 +52444,23 @@ var OctokitGitHub = class {
     const nodes = data.repository?.pullRequest?.closingIssuesReferences?.nodes ?? [];
     const here = `${this.owner}/${this.repo}`.toLowerCase();
     return nodes.filter((n) => n.repository.nameWithOwner.toLowerCase() === here).map((n) => n.number);
+  }
+  async openPullRequestsClosing(issue3) {
+    const data = await this.octokit.graphql(
+      `query($owner: String!, $repo: String!, $issue: Int!) {
+        repository(owner: $owner, name: $repo) {
+          issue(number: $issue) {
+            closedByPullRequestsReferences(first: 25, includeClosedPrs: false) {
+              nodes { number author { login } repository { nameWithOwner } }
+            }
+          }
+        }
+      }`,
+      { owner: this.owner, repo: this.repo, issue: issue3 }
+    );
+    const nodes = data.repository?.issue?.closedByPullRequestsReferences?.nodes ?? [];
+    const here = `${this.owner}/${this.repo}`.toLowerCase();
+    return nodes.filter((n) => n.repository.nameWithOwner.toLowerCase() === here).map((n) => ({ number: n.number, author: n.author?.login ?? "ghost" }));
   }
   async findBotComment(issue3, marker2) {
     const comments = await this.octokit.paginate(this.octokit.rest.issues.listComments, {
