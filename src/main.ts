@@ -7,6 +7,7 @@ import { runChecks } from "./features/checks.js";
 import { runClaims } from "./features/claims.js";
 import { runNeedsInfo } from "./features/needs-info.js";
 import { runConflicts } from "./features/conflicts.js";
+import { runKindLabels } from "./features/kind-labels.js";
 import { runPrSize } from "./features/pr-size.js";
 import { runThanks } from "./features/thanks.js";
 import { runReviewers } from "./features/reviewers.js";
@@ -35,6 +36,7 @@ async function main(): Promise<void> {
     ...(await runPrSize(event, config, gh)),
     ...(await runNeedsInfo(event, config, gh)),
     ...(await runThanks(event, config, gh)),
+    ...(await runKindLabels(event, config, gh)),
     ...(await runPathLabels(event, config, gh)),
     ...(await runConflicts(event, config, gh)),
     ...(await runStaleClaims(event, config, gh)),

@@ -151,6 +151,12 @@
       "properties": { "enabled": { "default": false, "type": "boolean" } },
       "additionalProperties": false
     },
+    "kind_labels": {
+      "default": {},
+      "type": "object",
+      "properties": { "enabled": { "default": false, "type": "boolean" } },
+      "additionalProperties": false
+    },
     "reviewers": { "default": [], "type": "array", "items": { "type": "string" } },
     "path_labels": {
       "default": {},

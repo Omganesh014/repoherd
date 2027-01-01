@@ -57,6 +57,10 @@ const NeedsInfoSchema = z.strictObject({
   min_length: z.int().positive().default(30),
 });
 
+const KindLabelsSchema = z.strictObject({
+  enabled: z.boolean().default(false),
+});
+
 export const ConfigSchema = z.strictObject({
   // shadow = only report what would happen. The safe default until a maintainer opts in.
   mode: z.enum(["off", "shadow", "active"]).default("shadow"),
@@ -65,6 +69,7 @@ export const ConfigSchema = z.strictObject({
   pr_size: PrSizeSchema.prefault({}),
   needs_info: NeedsInfoSchema.prefault({}),
   thank_first_merge: ThankFirstMergeSchema.prefault({}),
+  kind_labels: KindLabelsSchema.prefault({}),
   reviewers: z.array(z.string()).default([]),
   path_labels: z.record(z.string().min(1), z.array(z.string().min(1))).default({}),
   conflicts: ConflictsSchema.prefault({}),
