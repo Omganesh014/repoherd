@@ -52,9 +52,9 @@ You're not limited to our issues. Post the chore you want to automate in [Ideas]
 
 | Label    | What to expect                                                                | Time       |
 | -------- | ----------------------------------------------------------------------------- | ---------- |
-| `easy`   | One or two files. The issue tells you exactly what to do.                     | 1–3 hours  |
-| `medium` | Three to five files, with tests.                                              | Half a day |
-| `hard`   | You help decide how it works. **Comment your plan first and wait for an OK.** | 1–3 days   |
+| `Easy`   | One or two files. The issue tells you exactly what to do.                     | 1–3 hours  |
+| `Medium` | Three to five files, with tests.                                              | Half a day |
+| `Hard`   | You help decide how it works. **Comment your plan first and wait for an OK.** | 1–3 days   |
 
 ## Fair play
 
