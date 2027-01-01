@@ -31962,6 +31962,8 @@ function describe(a) {
       return `remove label "${a.label}" from #${a.issue}`;
     case "status":
       return `set status ${a.context} = ${a.state} on ${a.sha.slice(0, 7)}: ${a.description}`;
+    case "requestReview":
+      return `request review from @${a.login} on #${a.issue}`;
   }
 }
 async function execute(actions, mode, writer, report) {
@@ -31990,6 +31992,9 @@ async function execute(actions, mode, writer, report) {
         break;
       case "status":
         await writer.setStatus(a.sha, a.state, a.description, a.context);
+        break;
+      case "requestReview":
+        await writer.requestReviewers(a.issue, [a.login]);
         break;
       case "assign": {
         const assignees = await writer.assign(a.issue, a.login);
@@ -52052,6 +52057,7 @@ var ConfigSchema = external_exports.strictObject({
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
+  reviewers: external_exports.array(external_exports.string()).default([]),
   path_labels: external_exports.record(external_exports.string().min(1), external_exports.array(external_exports.string().min(1))).default({}),
   conflicts: ConflictsSchema.prefault({})
 });
@@ -52100,6 +52106,9 @@ function toEvent(ctx) {
     return {
       ...base,
       kind: "pull_request",
+      action: p.action,
+      requestedReviewers: (pr.requested_reviewers ?? []).map((r) => String(r.login ?? "")),
+      requestedTeams: (pr.requested_teams ?? []).map((t) => String(t.slug ?? t.name ?? "")),
       isDraft: Boolean(pr.draft),
       authorIsBot: pr.user?.type === "Bot",
       pr: {
@@ -52373,6 +52382,25 @@ async function runPrSize(event, config2, reader) {
   return actions;
 }
 
+// src/features/reviewers.ts
+async function runReviewers(event, config2, _reader) {
+  if (config2.reviewers.length === 0 || event.kind !== "pull_request") return [];
+  if (event.action !== "opened" && event.action !== "ready_for_review") return [];
+  if (event.isDraft || event.authorIsBot) return [];
+  if (event.requestedReviewers.length > 0 || event.requestedTeams.length > 0) return [];
+  const { number: number4, author } = event.pr;
+  const list2 = config2.reviewers;
+  const authorLower = author.toLowerCase();
+  const start = number4 % list2.length;
+  for (let i = 0; i < list2.length; i++) {
+    const candidate = list2[(start + i) % list2.length];
+    if (candidate.toLowerCase() !== authorLower) {
+      return [{ type: "requestReview", issue: number4, login: candidate }];
+    }
+  }
+  return [];
+}
+
 // src/features/path-labels.ts
 async function runPathLabels(event, config2, reader) {
   if (event.kind !== "pull_request" || event.authorIsBot) return [];
@@ -52582,6 +52610,9 @@ var OctokitGitHub = class {
   async unassign(issue3, login) {
     await this.octokit.rest.issues.removeAssignees({ ...this.r, issue_number: issue3, assignees: [login] });
   }
+  async requestReviewers(pr, reviewers) {
+    await this.octokit.rest.pulls.requestReviewers({ ...this.r, pull_number: pr, reviewers });
+  }
 };
 
 // src/main.ts
@@ -52602,7 +52633,9 @@ async function main() {
     ...await runChecks(event, config2, gh),
     ...await runPrSize(event, config2, gh),
     ...await runPathLabels(event, config2, gh),
-    ...await runConflicts(event, config2, gh)
+    ...await runConflicts(event, config2, gh),
+    // Last: GitHub errors if a requested reviewer lacks repo access, and execute stops at the first failure.
+    ...await runReviewers(event, config2, gh)
   ];
   await execute(actions, config2.mode, gh, async (lines) => {
     lines.forEach((l) => info(l));
