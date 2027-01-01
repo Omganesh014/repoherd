@@ -54,6 +54,7 @@ RepoHerd runs every enabled check and sets one status, `repoherd/checks`. If som
 | Check           | What it checks                                                | Options                                                | Default |
 | --------------- | ------------------------------------------------------------- | ------------------------------------------------------ | ------- |
 | `linked_issue`  | The pull request closes at least one issue in the repository. | `enabled`                                              | on      |
+| `target_branch` | The pull request targets one of the `allowed` base branches.  | `enabled`, `allowed` (`[main]`)                        | off     |
 | `blocked_files` | No configured blocked paths are changed.                      | `enabled`, `paths`                                     | off     |
 | `title_length`  | The trimmed title meets the minimum length.                   | `enabled`, `min_length` (positive integer, default 10) | off     |
 

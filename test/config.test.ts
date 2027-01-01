@@ -18,6 +18,10 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        target_branch: {
+          enabled: false,
+          allowed: ["main"],
+        },
         blocked_files: {
           enabled: false,
           paths: [],
@@ -95,6 +99,7 @@ describe("parseConfig", () => {
     expect(() => parseConfig("claims:\n  max_per_user: 0")).toThrow(/claims\.max_per_user/);
     expect(() => parseConfig("checks:\n  no_such_check: {}")).toThrow(/checks/);
     expect(() => parseConfig("checks:\n  linked_issue:\n    enabld: true")).toThrow(/linked_issue/);
+    expect(() => parseConfig("checks:\n  target_branch:\n    allowed: []")).toThrow(/target_branch\.allowed/);
   });
 });
 
