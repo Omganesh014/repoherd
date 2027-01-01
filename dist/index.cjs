@@ -51780,6 +51780,9 @@ ${welcomeMessage}` : ""),
   titleTooShort: (min) => `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
   linkedIssueFound: (issues) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () => "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  authorAssignedNoIssues: () => "No linked issues to check.",
+  authorAssignedOk: (issues) => `The author is assigned to ${list(issues)}.`,
+  authorAssignedMissing: (issues) => `The author is not assigned to ${list(issues)}. Comment \`/take\` on each issue first, or ask the current assignee.`,
   templateFilledOk: () => "All required pull request template sections are filled.",
   templateSectionsMissing: (sections) => `Add content to these missing or empty sections in the pull request description: ${sections.map((section) => `\`${section}\``).join(", ")}.`,
   maxChangedLinesOk: (changed, max) => `${changed} changed lines (limit: ${max}).`,
@@ -51796,6 +51799,26 @@ ${welcomeMessage}` : ""),
 
 // src/checks/types.ts
 var defineCheck = (check2) => check2;
+
+// src/checks/author-assigned.ts
+var authorAssigned = defineCheck({
+  id: "author_assigned",
+  title: "Author assigned",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false)
+  }),
+  async run(pr, _config, reader) {
+    const issues = await reader.linkedIssues(pr.number);
+    if (issues.length === 0) return { passed: true, message: messages.authorAssignedNoIssues() };
+    const author = pr.author.toLowerCase();
+    const missing = [];
+    for (const number4 of issues) {
+      const issue3 = await reader.issue(number4);
+      if (!issue3.assignees.some((login) => login.toLowerCase() === author)) missing.push(number4);
+    }
+    return missing.length === 0 ? { passed: true, message: messages.authorAssignedOk(issues) } : { passed: false, message: messages.authorAssignedMissing(missing) };
+  }
+});
 
 // src/checks/blocked-files.ts
 var blockedFiles = defineCheck({
@@ -51917,6 +51940,7 @@ var titleLength = defineCheck({
 // src/checks/index.ts
 var CHECKS = [
   linkedIssue,
+  authorAssigned,
   templateFilled,
   maxChangedLines,
   targetBranch,
