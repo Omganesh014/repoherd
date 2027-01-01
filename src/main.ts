@@ -7,6 +7,7 @@ import { runChecks } from "./features/checks.js";
 import { runClaims } from "./features/claims.js";
 import { runConflicts } from "./features/conflicts.js";
 import { runPrSize } from "./features/pr-size.js";
+import { runThanks } from "./features/thanks.js";
 import { runReviewers } from "./features/reviewers.js";
 import { runPathLabels } from "./features/path-labels.js";
 import { runStaleClaims } from "./features/stale-claims.js";
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
     ...(await runClaims(event, config, gh)),
     ...(await runChecks(event, config, gh)),
     ...(await runPrSize(event, config, gh)),
+    ...(await runThanks(event, config, gh)),
     ...(await runPathLabels(event, config, gh)),
     ...(await runConflicts(event, config, gh)),
     ...(await runStaleClaims(event, config, gh)),

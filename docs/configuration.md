@@ -116,6 +116,17 @@ Heading names are matched without regard to case or surrounding whitespace. Any 
 
 More checks are [waiting to be built](https://github.com/Viranshul-P/repoherd/issues?q=is%3Aissue+is%3Aopen+label%3A%22area%3A+checks%22).
 
+## Thank first-time contributors: `thank_first_merge`
+
+Posts one short thank-you when someone's first pull request in the repository is merged. Pull requests closed without merging, and bots, get nothing. Off by default.
+
+```yaml
+thank_first_merge:
+  enabled: true
+```
+
+Your workflow must include `closed` in the `pull_request_target` types.
+
 ### Blocked files
 
 The `blocked_files` check is disabled by default and its paths list is empty.

@@ -24,6 +24,16 @@ export type Event =
       isDraft: boolean;
       authorIsBot: boolean;
     }
+  | {
+      kind: "pull_request_closed";
+      owner: string;
+      repo: string;
+      defaultBranch: string;
+      number: number;
+      author: string;
+      authorIsBot: boolean;
+      merged: boolean;
+    }
   | { kind: "unsupported"; owner: string; repo: string; defaultBranch: string; name: string };
 
 const PR_ACTIONS = ["opened", "edited", "synchronize", "reopened", "ready_for_review"];
@@ -83,6 +93,18 @@ export function toEvent(ctx: RawContext): Event {
         changedLines: Number(pr.additions ?? 0) + Number(pr.deletions ?? 0),
         baseBranch: String(pr.base?.ref ?? ""),
       },
+    };
+  }
+  // A separate kind, so that checks and size labels never run on a closed pull request.
+  if (isPrEvent && p.action === "closed" && p.pull_request) {
+    const pr = p.pull_request;
+    return {
+      ...base,
+      kind: "pull_request_closed",
+      number: pr.number,
+      author: String(pr.user?.login ?? ""),
+      authorIsBot: pr.user?.type === "Bot",
+      merged: Boolean(pr.merged),
     };
   }
   return { ...base, kind: "unsupported", name: `${ctx.eventName}${p.action ? `.${p.action}` : ""}` };

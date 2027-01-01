@@ -66,6 +66,9 @@ describe("parseConfig", () => {
         small_max: 50,
         medium_max: 250,
       },
+      thank_first_merge: {
+        enabled: false,
+      },
       reviewers: [],
       path_labels: {},
       conflicts: {

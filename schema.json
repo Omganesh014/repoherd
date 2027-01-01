@@ -136,6 +136,12 @@
       },
       "additionalProperties": false
     },
+    "thank_first_merge": {
+      "default": {},
+      "type": "object",
+      "properties": { "enabled": { "default": false, "type": "boolean" } },
+      "additionalProperties": false
+    },
     "reviewers": { "default": [], "type": "array", "items": { "type": "string" } },
     "path_labels": {
       "default": {},

@@ -74,6 +74,9 @@ export const messages = {
     `@${user}, since there hasn't been an update after the reminder (${releaseDays} day${releaseDays === 1 ? "" : "s"} total), ` +
     `you've been unassigned so someone else can comment \`/take\`. Still working on it? Feel free to re-claim anytime.`,
 
+  thanksFirstMerge: (user: string) =>
+    `@${user}, your first pull request here is merged. Thank you, and welcome! We hope to see you again.`,
+
   // Pull request checks
   checksHeading: "### RepoHerd checks",
   checksAllPassed: (user: string) =>

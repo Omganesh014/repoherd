@@ -84,6 +84,8 @@ export interface Reader {
   openPullRequestsBy(login: string): Promise<number[]>;
   /** Issues in this repo that the PR will close (`Closes #12`, or linked in the sidebar). */
   linkedIssues(pr: number): Promise<number[]>;
+  /** Numbers of merged pull requests in this repo opened by `login`. */
+  mergedPullRequestsBy(login: string): Promise<number[]>;
   /** Open PRs in this repo that will close the issue, drafts included. */
   openPullRequestsClosing(issue: number): Promise<PullRequestRef[]>;
   /** Id of RepoHerd's own earlier comment containing `marker`, or null. */
@@ -234,6 +236,15 @@ export class OctokitGitHub implements Reader, Writer {
       }
     }
     return events;
+  }
+
+  async mergedPullRequestsBy(login: string): Promise<number[]> {
+    // Two results are enough to know whether there was an earlier one.
+    const { data } = await this.octokit.rest.search.issuesAndPullRequests({
+      q: `repo:${this.owner}/${this.repo} is:pr is:merged author:${login}`,
+      per_page: 2,
+    });
+    return data.items.map((i) => i.number);
   }
 
   async pullRequestCommits(pr: number): Promise<PullRequestCommit[]> {
