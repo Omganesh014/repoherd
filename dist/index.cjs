@@ -52061,7 +52061,9 @@ var ChecksSchema = external_exports.strictObject({
 var PrSizeSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false),
   small_max: external_exports.number().int().min(1).default(50),
-  medium_max: external_exports.number().int().min(1).default(250)
+  medium_max: external_exports.number().int().min(1).default(250),
+  // Files or folders (ending with "/") whose lines don't count.
+  ignore: external_exports.array(external_exports.string().min(1)).default([])
 }).refine((config2) => config2.small_max < config2.medium_max, {
   message: "small_max must be less than medium_max",
   path: ["small_max"]
@@ -52506,10 +52508,17 @@ function sizeLabel(changedLines, limits) {
   if (changedLines <= limits.medium_max) return "size: M";
   return "size: L";
 }
+async function countedLines(pr, total, ignore, reader) {
+  if (ignore.length === 0) return total;
+  const ignored = (await reader.fileChanges(pr)).filter(
+    ({ path }) => ignore.some((entry) => entry.endsWith("/") ? path.startsWith(entry) : path === entry)
+  );
+  return ignored.reduce((left, file2) => left - file2.lines, total);
+}
 async function runPrSize(event, config2, reader) {
   if (event.kind !== "pull_request" || !config2.pr_size.enabled || event.authorIsBot) return [];
   const { number: number4, changedLines } = event.pr;
-  const wanted = sizeLabel(changedLines, config2.pr_size);
+  const wanted = sizeLabel(await countedLines(number4, changedLines, config2.pr_size.ignore, reader), config2.pr_size);
   const current = (await reader.issue(number4)).labels;
   const actions = SIZE_LABELS.filter((l) => l !== wanted && current.includes(l)).map((label2) => ({
     type: "removeLabel",
@@ -52734,6 +52743,14 @@ var OctokitGitHub = class {
         files.flatMap((file2) => file2.previous_filename ? [file2.filename, file2.previous_filename] : [file2.filename])
       )
     ];
+  }
+  async fileChanges(pr) {
+    const files = await this.octokit.paginate(this.octokit.rest.pulls.listFiles, {
+      ...this.r,
+      pull_number: pr,
+      per_page: 100
+    });
+    return files.map((file2) => ({ path: file2.filename, lines: file2.changes }));
   }
   async openIssuesAssignedTo(login) {
     const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
