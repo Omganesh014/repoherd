@@ -18,6 +18,10 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        source_branch: {
+          enabled: false,
+          blocked: ["main", "master"],
+        },
         duplicate_pr: {
           enabled: false,
         },

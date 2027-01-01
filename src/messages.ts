@@ -80,6 +80,10 @@ export const messages = {
   linkedIssueFound: (issues: number[]) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () =>
     "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  sourceBranchOk: () => "Source branch looks good.",
+  sourceBranchBlocked: (branch: string) =>
+    `Please don't open pull requests from your fork's \`${branch}\` branch. ` +
+    "Move your changes to a new branch (`git checkout -b my-change`), push it, and open a new pull request.",
   duplicatePrNone: () => "No other open pull request closes the same issue.",
   duplicatePrFound: (others: { number: number; author: string }[]) =>
     `Already being worked on in ${others.map((o) => `#${o.number} by @${o.author}`).join(", ")}. ` +
