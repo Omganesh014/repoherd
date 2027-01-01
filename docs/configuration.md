@@ -18,6 +18,8 @@ checks:
   skip_maintainers: true # don't check pull requests by maintainers (default true)
   linked_issue:
     enabled: true # default true
+  author_assigned:
+    enabled: false # default false
   blocked_files:
     enabled: true # default false
     paths: [dist/, package-lock.json]
@@ -51,14 +53,15 @@ If RepoHerd says no, it replies with the reason. A command only counts when it i
 
 RepoHerd runs every enabled check and sets one status, `repoherd/checks`. If something needs fixing, it posts one comment and updates it as the author fixes things.
 
-| Check               | What it checks                                                                                               | Options                                                              | Default |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------- |
-| `linked_issue`      | The pull request closes at least one issue in the repository.                                                | `enabled`                                                            | on      |
-| `template_filled`   | The required Markdown headings exist and contain content beyond comments or whitespace.                      | `enabled`, `required_sections` (list of heading texts, default `[]`) | off     |
-| `max_changed_lines` | The pull request changes at most `max` lines (added plus deleted). Lock files and generated files count too. | `enabled`, `max` (500)                                               | off     |
-| `target_branch`     | The pull request targets one of the `allowed` base branches.                                                 | `enabled`, `allowed` (`[main]`)                                      | off     |
-| `blocked_files`     | No configured blocked paths are changed.                                                                     | `enabled`, `paths`                                                   | off     |
-| `title_length`      | The trimmed title meets the minimum length.                                                                  | `enabled`, `min_length` (positive integer, default 10)               | off     |
+| Check               | What it checks                                                                                                                       | Options                                                              | Default |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------- |
+| `linked_issue`      | The pull request closes at least one issue in the repository.                                                                        | `enabled`                                                            | on      |
+| `author_assigned`   | The author is assigned to every issue the pull request closes. Passes when no issue is linked; use `linked_issue` to require a link. | `enabled`                                                            | off     |
+| `template_filled`   | The required Markdown headings exist and contain content beyond comments or whitespace.                                              | `enabled`, `required_sections` (list of heading texts, default `[]`) | off     |
+| `max_changed_lines` | The pull request changes at most `max` lines (added plus deleted). Lock files and generated files count too.                         | `enabled`, `max` (500)                                               | off     |
+| `target_branch`     | The pull request targets one of the `allowed` base branches.                                                                         | `enabled`, `allowed` (`[main]`)                                      | off     |
+| `blocked_files`     | No configured blocked paths are changed.                                                                                             | `enabled`, `paths`                                                   | off     |
+| `title_length`      | The trimmed title meets the minimum length.                                                                                          | `enabled`, `min_length` (positive integer, default 10)               | off     |
 
 For example, require contributors to describe their changes and how they tested them:
 

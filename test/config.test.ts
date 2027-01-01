@@ -18,6 +18,9 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        author_assigned: {
+          enabled: false,
+        },
         template_filled: {
           enabled: false,
           required_sections: [],
@@ -111,6 +114,12 @@ describe("parseConfig", () => {
     expect(() => parseConfig("checks:\n  template_filled:\n    required_sections: ['  ']")).toThrow(
       /required_sections/,
     );
+  });
+
+  it("allows enabling author_assigned explicitly", () => {
+    const c = parseConfig("checks:\n  author_assigned:\n    enabled: true");
+    expect(c.checks).toMatchObject({ author_assigned: { enabled: true } });
+    expect(() => parseConfig("checks:\n  author_assigned:\n    enabled: yes")).toThrow(/author_assigned/);
   });
 
   it("rejects typos and bad values with a readable message", () => {

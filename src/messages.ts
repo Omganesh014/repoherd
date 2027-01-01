@@ -80,6 +80,10 @@ export const messages = {
   linkedIssueFound: (issues: number[]) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () =>
     "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  authorAssignedNoIssues: () => "No linked issues to check.",
+  authorAssignedOk: (issues: number[]) => `The author is assigned to ${list(issues)}.`,
+  authorAssignedMissing: (issues: number[]) =>
+    `The author is not assigned to ${list(issues)}. Comment \`/take\` on each issue first, or ask the current assignee.`,
   templateFilledOk: () => "All required pull request template sections are filled.",
   templateSectionsMissing: (sections: string[]) =>
     `Add content to these missing or empty sections in the pull request description: ${sections.map((section) => `\`${section}\``).join(", ")}.`,

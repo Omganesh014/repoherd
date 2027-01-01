@@ -1,3 +1,4 @@
+import { authorAssigned } from "./author-assigned.js";
 import { blockedFiles } from "./blocked-files.js";
 import { linkedIssue } from "./linked-issue.js";
 import { templateFilled } from "./template-filled.js";
@@ -12,6 +13,7 @@ import type { Check } from "./types.js";
  */
 export const CHECKS: Check<any>[] = [
   linkedIssue,
+  authorAssigned,
   templateFilled,
   maxChangedLines,
   targetBranch,
