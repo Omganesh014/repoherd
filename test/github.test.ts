@@ -110,3 +110,45 @@ describe("changedFiles", () => {
     });
   });
 });
+
+describe("findOpenPullRequestByHead", () => {
+  it("returns the full PR only when owner:branch and head_sha match", async () => {
+    const list = vi.fn().mockResolvedValue({ data: [{ number: 118, head: { sha: "sha-good" } }] });
+    const get = vi.fn().mockResolvedValue({
+      data: { number: 118, head: { sha: "sha-good", ref: "feat/docs" }, additions: 10, deletions: 2 },
+    });
+    const reader = github({ rest: { pulls: { list, get } } });
+
+    const found = await reader.findOpenPullRequestByHead("anubrat1606", "feat/docs", "sha-good");
+    expect(found).toMatchObject({ number: 118, additions: 10, deletions: 2 });
+    expect(list).toHaveBeenCalledWith({
+      owner: "o",
+      repo: "r",
+      state: "open",
+      head: "anubrat1606:feat/docs",
+      per_page: 10,
+    });
+    expect(get).toHaveBeenCalledWith({ owner: "o", repo: "r", pull_number: 118 });
+  });
+
+  it("returns null on SHA mismatch or when no open PR matches", async () => {
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [{ number: 118, head: { sha: "sha-newer" } }] })
+      .mockResolvedValueOnce({ data: [] });
+    const get = vi.fn();
+    const reader = github({ rest: { pulls: { list, get } } });
+
+    expect(await reader.findOpenPullRequestByHead("anubrat1606", "feat/docs", "sha-old")).toBeNull();
+    expect(await reader.findOpenPullRequestByHead("ghost", "gone", "sha-old")).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("returns null if the PR head moved before pulls.get returned", async () => {
+    const list = vi.fn().mockResolvedValue({ data: [{ number: 118, head: { sha: "sha-1" } }] });
+    const get = vi.fn().mockResolvedValue({ data: { number: 118, head: { sha: "sha-2" } } });
+    const reader = github({ rest: { pulls: { list, get } } });
+
+    expect(await reader.findOpenPullRequestByHead("anubrat1606", "feat/docs", "sha-1")).toBeNull();
+  });
+});

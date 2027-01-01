@@ -34,6 +34,58 @@ gh api -X POST repos/OWNER/REPO/actions/policies --input - <<'JSON'
 JSON
 ```
 
+## Alternative: `workflow_run` (no Actions policy change)
+
+The `pull_request_target` setup above stays the **recommended** option. If you cannot change your repository's Actions policy, you can use two workflows with no artifact:
+
+1. `.github/workflows/repoherd-trigger.yml` — runs on `pull_request` with zero permissions and does nothing:
+
+```yaml
+name: RepoHerd trigger
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+permissions: {}
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ":"
+```
+
+2. `.github/workflows/repoherd.yml` — runs on `workflow_run` (from your default branch, with the write token) and looks up the open PR matching `head_repository.owner.login`, `head_branch`, and `head_sha` through the GitHub API:
+
+```yaml
+name: RepoHerd
+on:
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: ["RepoHerd trigger"]
+    types: [completed]
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  statuses: write
+jobs:
+  repoherd:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Viranshul-P/repoherd@main
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+```
+
+If no open pull request matches that exact `owner:branch` and `head_sha` (or if the fork was deleted), RepoHerd does nothing.
+
+**Known limits of this alternative:**
+
+- **`reviewers` does not run** in this setup because RepoHerd processes the matched PR with action `synchronize` rather than `opened`.
+- **First-time contributors:** GitHub holds the `pull_request` trigger workflow until a maintainer approves it, so RepoHerd runs only after approval.
+- **Merge conflicts:** GitHub does not run `pull_request` workflows while a pull request has a merge conflict.
+
 ## Make the checks required
 
 RepoHerd reports one status, `repoherd/checks`. To block merging until it passes, add it as a required status check in your branch protection rule or ruleset.
