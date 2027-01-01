@@ -18,6 +18,9 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        duplicate_pr: {
+          enabled: false,
+        },
         author_assigned: {
           enabled: false,
         },

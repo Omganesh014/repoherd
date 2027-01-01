@@ -18,6 +18,8 @@ checks:
   skip_maintainers: true # don't check pull requests by maintainers (default true)
   linked_issue:
     enabled: true # default true
+  duplicate_pr:
+    enabled: true # default false
   author_assigned:
     enabled: false # default false
   blocked_files:
@@ -56,6 +58,7 @@ RepoHerd runs every enabled check and sets one status, `repoherd/checks`. If som
 | Check               | What it checks                                                                                                                       | Options                                                              | Default |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------- |
 | `linked_issue`      | The pull request closes at least one issue in the repository.                                                                        | `enabled`                                                            | on      |
+| `duplicate_pr`      | No other open pull request, drafts included, closes the same issue.                                                                  | `enabled`                                                            | off     |
 | `author_assigned`   | The author is assigned to every issue the pull request closes. Passes when no issue is linked; use `linked_issue` to require a link. | `enabled`                                                            | off     |
 | `template_filled`   | The required Markdown headings exist and contain content beyond comments or whitespace.                                              | `enabled`, `required_sections` (list of heading texts, default `[]`) | off     |
 | `max_changed_lines` | The pull request changes at most `max` lines (added plus deleted). Lock files and generated files count too.                         | `enabled`, `max` (500)                                               | off     |
