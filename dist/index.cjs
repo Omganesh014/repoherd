@@ -51780,6 +51780,7 @@ ${welcomeMessage}` : ""),
     return `${base} Without an update, it will be released automatically in ${grace} day${grace === 1 ? "" : "s"}.`;
   },
   staleReleased: (user, releaseDays) => `@${user}, since there hasn't been an update after the reminder (${releaseDays} day${releaseDays === 1 ? "" : "s"} total), you've been unassigned so someone else can comment \`/take\`. Still working on it? Feel free to re-claim anytime.`,
+  thanksFirstMerge: (user) => `@${user}, your first pull request here is merged. Thank you, and welcome! We hope to see you again.`,
   // Pull request checks
   checksHeading: "### RepoHerd checks",
   checksAllPassed: (user) => `@${user}, everything looks good. A maintainer will review your pull request soon. Thank you!`,
@@ -52067,12 +52068,16 @@ var PrSizeSchema = external_exports.strictObject({
 var ConflictsSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false)
 });
+var ThankFirstMergeSchema = external_exports.strictObject({
+  enabled: external_exports.boolean().default(false)
+});
 var ConfigSchema = external_exports.strictObject({
   // shadow = only report what would happen. The safe default until a maintainer opts in.
   mode: external_exports.enum(["off", "shadow", "active"]).default("shadow"),
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
+  thank_first_merge: ThankFirstMergeSchema.prefault({}),
   reviewers: external_exports.array(external_exports.string()).default([]),
   path_labels: external_exports.record(external_exports.string().min(1), external_exports.array(external_exports.string().min(1))).default({}),
   conflicts: ConflictsSchema.prefault({})
@@ -52139,6 +52144,17 @@ function toEvent(ctx) {
         changedLines: Number(pr.additions ?? 0) + Number(pr.deletions ?? 0),
         baseBranch: String(pr.base?.ref ?? "")
       }
+    };
+  }
+  if (isPrEvent && p.action === "closed" && p.pull_request) {
+    const pr = p.pull_request;
+    return {
+      ...base,
+      kind: "pull_request_closed",
+      number: pr.number,
+      author: String(pr.user?.login ?? ""),
+      authorIsBot: pr.user?.type === "Bot",
+      merged: Boolean(pr.merged)
     };
   }
   return { ...base, kind: "unsupported", name: `${ctx.eventName}${p.action ? `.${p.action}` : ""}` };
@@ -52398,6 +52414,19 @@ async function runPrSize(event, config2, reader) {
   return actions;
 }
 
+// src/features/thanks.ts
+var MARKER = "<!-- repoherd:thank-first-merge -->";
+async function runThanks(event, config2, reader) {
+  if (!config2.thank_first_merge.enabled) return [];
+  if (event.kind !== "pull_request_closed" || !event.merged || event.authorIsBot) return [];
+  const earlier = (await reader.mergedPullRequestsBy(event.author)).filter((n) => n !== event.number);
+  if (earlier.length > 0) return [];
+  if (await reader.findBotComment(event.number, MARKER) !== null) return [];
+  return [{ type: "comment", issue: event.number, body: `${messages.thanksFirstMerge(event.author)}
+
+${MARKER}` }];
+}
+
 // src/features/reviewers.ts
 async function runReviewers(event, config2, _reader) {
   if (config2.reviewers.length === 0 || event.kind !== "pull_request") return [];
@@ -52648,6 +52677,13 @@ var OctokitGitHub = class {
     }
     return events;
   }
+  async mergedPullRequestsBy(login) {
+    const { data } = await this.octokit.rest.search.issuesAndPullRequests({
+      q: `repo:${this.owner}/${this.repo} is:pr is:merged author:${login}`,
+      per_page: 2
+    });
+    return data.items.map((i) => i.number);
+  }
   async pullRequestCommits(pr) {
     const commits = await this.octokit.paginate(this.octokit.rest.pulls.listCommits, {
       ...this.r,
@@ -52765,6 +52801,7 @@ async function main() {
     ...await runClaims(event, config2, gh),
     ...await runChecks(event, config2, gh),
     ...await runPrSize(event, config2, gh),
+    ...await runThanks(event, config2, gh),
     ...await runPathLabels(event, config2, gh),
     ...await runConflicts(event, config2, gh),
     ...await runStaleClaims(event, config2, gh),
