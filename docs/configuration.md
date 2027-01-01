@@ -12,6 +12,10 @@ claims:
     - maintainers-only
   welcome_message: "Please read CONTRIBUTING.md before you start." # added to the /take reply, up to 500 characters (default none)
   required_labels: [] # issues must have at least one of these labels (default none)
+  stale:
+    enabled: false # remind and release inactive bot-assigned claims on schedule (default false)
+    remind_after_days: 7 # days without assignee activity or linked PR before reminding (default 7)
+    release_after_days: 14 # must be 0 (never release) or greater than remind_after_days (default 14)
 
 checks:
   enabled: true # default true
@@ -70,6 +74,15 @@ Your editor then suggests option names and values, and underlines typos. In VS C
 Set `required_labels: [SWoC27]` under `claims` to restrict claims to program issues. When the list is non-empty, an issue needs at least one of the listed labels (case-insensitive); blocked labels still take precedence. An empty list makes no additional restriction. `/release` is unchanged.
 
 If RepoHerd says no, it replies with the reason. A command only counts when it is alone on its line, so quoting someone else's `/take` does nothing.
+
+### Stale claims: `claims.stale`
+
+Disabled by default. When `claims.stale.enabled` is `true` and your workflow includes a `schedule:` trigger (see [Merge conflicts](#merge-conflicts-conflicts)), RepoHerd checks open issues whose latest `assigned` timeline event for the assignee came from a bot and that have no open pull request closing them (drafts included):
+
+- Reads each assigned issue's timeline in one request (comments and assignments together).
+- Posts one reminder after `remind_after_days` without a newer comment from the assignee. Any later comment from the assignee resets the clock.
+- Releases the issue only after a reminder was posted and `release_after_days - remind_after_days` days have passed since that reminder. Set `release_after_days: 0` to remind without ever unassigning.
+- `release_after_days` must be `0` or strictly greater than `remind_after_days`.
 
 ## Pull request checks: `checks`
 
