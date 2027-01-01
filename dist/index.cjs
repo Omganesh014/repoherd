@@ -51776,6 +51776,8 @@ ${welcomeMessage}` : ""),
   checksStatusSkippedBot: "Not checked: opened by a bot",
   checksStatusSkippedMaintainer: "Not checked: opened by a maintainer",
   checksStatusFailed: (failed) => `Failing: ${failed.join(", ")}`,
+  allSignedOff: () => "All non-merge commits are signed off.",
+  missingSignOff: (ids) => `Missing sign-off on ${ids.join(", ")}. Use \`git rebase --signoff\` to add a \`Signed-off-by: Name <email>\` line to each commit.`,
   openPrCount: (count, max) => `Open pull requests: ${count} of ${max} allowed.`,
   tooManyOpenPrs: (numbers, max) => `Your open pull requests (${list(numbers)}) exceed the limit of ${max}. Please finish one first.`,
   titleLengthOk: () => "Title looks good.",
@@ -51872,6 +51874,21 @@ var linkedIssue = defineCheck({
   async run(pr, _config, reader) {
     const issues = await reader.linkedIssues(pr.number);
     return issues.length > 0 ? { passed: true, message: messages.linkedIssueFound(issues) } : { passed: false, message: messages.linkedIssueMissing() };
+  }
+});
+
+// src/checks/signed-off.ts
+var signOff = /^Signed-off-by:[ \t]+[^\s<>]+(?:[ \t]+[^\s<>]+)*[ \t]+<[^<>\s@]+@[^<>\s@]+>[ \t]*$/im;
+var signedOff = defineCheck({
+  id: "signed_off",
+  title: "Commit sign-off",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false)
+  }),
+  async run(pr, _config, reader) {
+    const commits = await reader.pullRequestCommits(pr.number);
+    const missing = commits.filter((c) => !c.isMerge && !signOff.test(c.message)).map((c) => c.sha.slice(0, 7));
+    return missing.length === 0 ? { passed: true, message: messages.allSignedOff() } : { passed: false, message: messages.missingSignOff(missing) };
   }
 });
 
@@ -51992,6 +52009,7 @@ var titleLength = defineCheck({
 // src/checks/index.ts
 var CHECKS = [
   linkedIssue,
+  signedOff,
   maxOpenPrs,
   sourceBranch,
   duplicatePr,
@@ -52468,6 +52486,14 @@ var OctokitGitHub = class {
       per_page: 100
     });
     return items.filter((i) => !i.pull_request).map((i) => i.number);
+  }
+  async pullRequestCommits(pr) {
+    const commits = await this.octokit.paginate(this.octokit.rest.pulls.listCommits, {
+      ...this.r,
+      pull_number: pr,
+      per_page: 100
+    });
+    return commits.map((c) => ({ sha: c.sha, message: c.commit.message, isMerge: c.parents.length > 1 }));
   }
   async openPullRequestsBy(login) {
     const pulls = await this.octokit.paginate(this.octokit.rest.pulls.list, {
