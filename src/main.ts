@@ -8,6 +8,7 @@ import { runClaims } from "./features/claims.js";
 import { runConflicts } from "./features/conflicts.js";
 import { runPrSize } from "./features/pr-size.js";
 import { runPathLabels } from "./features/path-labels.js";
+import { runStaleClaims } from "./features/stale-claims.js";
 import { OctokitGitHub } from "./github.js";
 
 async function main(): Promise<void> {
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
     ...(await runPrSize(event, config, gh)),
     ...(await runPathLabels(event, config, gh)),
     ...(await runConflicts(event, config, gh)),
+    ...(await runStaleClaims(event, config, gh)),
   ];
 
   await execute(actions, config.mode, gh, async (lines) => {

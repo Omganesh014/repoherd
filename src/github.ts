@@ -39,6 +39,26 @@ export interface PullRequestRef {
   author: string;
 }
 
+export interface AssignedIssue {
+  number: number;
+  assignees: string[];
+}
+
+export type TimelineEvent =
+  | {
+      kind: "assigned";
+      assignee: string;
+      actorIsBot: boolean;
+      createdAt: string;
+    }
+  | {
+      kind: "commented";
+      author: string;
+      authorIsBot: boolean;
+      body: string;
+      createdAt: string;
+    };
+
 /** Read-only queries features may make. Tests use a fake; production uses OctokitGitHub. */
 export interface Reader {
   defaultBranch(): Promise<string>;
@@ -50,6 +70,10 @@ export interface Reader {
   changedFiles(pr: number): Promise<string[]>;
   /** Numbers of open issues (not PRs) in this repo assigned to `login`. */
   openIssuesAssignedTo(login: string): Promise<number[]>;
+  /** Open issues (not PRs) in this repo that currently have at least one assignee. */
+  openAssignedIssues(): Promise<AssignedIssue[]>;
+  /** Relevant `assigned` and `commented` timeline events for one issue in a single paginated read. */
+  issueTimeline(issue: number): Promise<TimelineEvent[]>;
   /** Issues in this repo that the PR will close (`Closes #12`, or linked in the sidebar). */
   linkedIssues(pr: number): Promise<number[]>;
   /** Open PRs in this repo that will close the issue, drafts included. */
@@ -159,6 +183,49 @@ export class OctokitGitHub implements Reader, Writer {
       per_page: 100,
     });
     return items.filter((i) => !i.pull_request).map((i) => i.number);
+  }
+
+  async openAssignedIssues(): Promise<AssignedIssue[]> {
+    const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
+      ...this.r,
+      state: "open",
+      per_page: 100,
+    });
+    return items
+      .filter((i) => !i.pull_request && (i.assignees?.length ?? 0) > 0)
+      .map((i) => ({
+        number: i.number,
+        assignees: (i.assignees ?? []).map((a) => a.login),
+      }));
+  }
+
+  async issueTimeline(issue: number): Promise<TimelineEvent[]> {
+    const raw = await this.octokit.paginate(this.octokit.rest.issues.listEventsForTimeline, {
+      ...this.r,
+      issue_number: issue,
+      per_page: 100,
+    });
+    const events: TimelineEvent[] = [];
+    for (const item of raw as Array<Record<string, any>>) {
+      if (item.event === "assigned" && item.assignee?.login && typeof item.created_at === "string") {
+        events.push({
+          kind: "assigned",
+          assignee: String(item.assignee.login),
+          actorIsBot: item.actor?.type === "Bot",
+          createdAt: item.created_at,
+        });
+      } else if (item.event === "commented" && typeof item.created_at === "string") {
+        const user = item.user ?? item.actor;
+        events.push({
+          kind: "commented",
+          author: String(user?.login ?? ""),
+          authorIsBot: user?.type === "Bot",
+          body: String(item.body ?? ""),
+          createdAt: item.created_at,
+        });
+      }
+    }
+    return events;
   }
 
   async linkedIssues(pr: number): Promise<number[]> {
