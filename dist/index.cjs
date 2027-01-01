@@ -51780,6 +51780,8 @@ ${welcomeMessage}` : ""),
   titleTooShort: (min) => `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
   linkedIssueFound: (issues) => `Closes ${list(issues)}.`,
   linkedIssueMissing: () => "No linked issue. Add `Closes #123` (with the real issue number) to the pull request description.",
+  templateFilledOk: () => "All required pull request template sections are filled.",
+  templateSectionsMissing: (sections) => `Add content to these missing or empty sections in the pull request description: ${sections.map((section) => `\`${section}\``).join(", ")}.`,
   maxChangedLinesOk: (changed, max) => `${changed} changed lines (limit: ${max}).`,
   maxChangedLinesTooMany: (changed, max) => `This pull request changes ${changed} lines, over the limit of ${max}. Please split it into smaller pull requests.`,
   targetBranchOk: (branch) => `Targets \`${branch}\`.`,
@@ -51829,6 +51831,50 @@ var linkedIssue = defineCheck({
   }
 });
 
+// src/checks/template-filled.ts
+var normalize = (text) => text.trim().toLowerCase();
+function filledSections(body) {
+  const filled = /* @__PURE__ */ new Set();
+  let section;
+  let fence;
+  const visible = body.replace(
+    /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|<!--[\s\S]*?(?:-->|$)/g,
+    (match) => match.startsWith("`") ? match : match.replace(/[^\r\n]/g, "")
+  );
+  for (const line of visible.split(/\r?\n/)) {
+    const marker2 = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line);
+    const delimiter = marker2?.[1];
+    if (fence) {
+      if (delimiter && delimiter[0] === fence[0] && delimiter.length >= fence.length && !marker2?.[2]?.trim()) {
+        fence = void 0;
+      }
+    } else if (delimiter) {
+      fence = delimiter;
+    } else {
+      const heading = /^ {0,3}#{1,6}(?:[ \t]+|$)(.*)$/.exec(line);
+      if (heading) {
+        section = normalize((heading[1] ?? "").replace(/(?:^|[ \t]+)#+[ \t]*$/, ""));
+        continue;
+      }
+    }
+    if (section !== void 0 && line.trim()) filled.add(section);
+  }
+  return filled;
+}
+var templateFilled = defineCheck({
+  id: "template_filled",
+  title: "Template filled",
+  config: external_exports.strictObject({
+    enabled: external_exports.boolean().default(false),
+    required_sections: external_exports.array(external_exports.string().trim().min(1)).default([])
+  }),
+  async run(pr, config2) {
+    const filled = filledSections(pr.body);
+    const missing = config2.required_sections.filter((section) => !filled.has(normalize(section)));
+    return missing.length === 0 ? { passed: true, message: messages.templateFilledOk() } : { passed: false, message: messages.templateSectionsMissing(missing) };
+  }
+});
+
 // src/checks/max-changed-lines.ts
 var maxChangedLines = defineCheck({
   id: "max_changed_lines",
@@ -51869,7 +51915,14 @@ var titleLength = defineCheck({
 });
 
 // src/checks/index.ts
-var CHECKS = [linkedIssue, maxChangedLines, targetBranch, blockedFiles, titleLength];
+var CHECKS = [
+  linkedIssue,
+  templateFilled,
+  maxChangedLines,
+  targetBranch,
+  blockedFiles,
+  titleLength
+];
 
 // src/config.ts
 var ClaimsSchema = external_exports.strictObject({
