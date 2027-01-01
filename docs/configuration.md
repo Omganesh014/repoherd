@@ -66,6 +66,21 @@ Add this as the first line of `.github/repoherd.yml`:
 
 Your editor then suggests option names and values, and underlines typos. In VS Code this needs the [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml).
 
+## Contribution-program presets: `program`
+
+Set `program` to load defaults for a contribution program. Presets never set `mode` — you still decide when RepoHerd moves from `shadow` to `active`.
+
+```yaml
+program: swoc
+mode: active
+```
+
+| Preset | Official source                                                                                                         | Defaults applied                                                                                                |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `swoc` | [Organizer's SWoC27 label post](https://blog.praveen.science/i-launched-a-portal-at-3-am-and-cloudflare-served-a-ghost) | `claims.required_labels: [SWoC27]`, `checks.author_assigned.enabled: true`, `checks.duplicate_pr.enabled: true` |
+
+Your own settings always win: nested objects merge, and lists/values are replaced wholesale (for example, `claims: { required_labels: [] }` clears the preset's required label).
+
 ## Issue claims: `claims`
 
 | Comment                               | What happens                                                                                                             |
