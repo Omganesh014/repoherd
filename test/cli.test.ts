@@ -3,8 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parse } from "yaml";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseConfig } from "../src/config.js";
+
+// These tests start many processes, which is slow on Windows runners.
+vi.setConfig({ testTimeout: 30_000 });
 
 const cli = resolve("bin/repoherd.mjs");
 const tmp = mkdtempSync(join(tmpdir(), "repoherd-"));
