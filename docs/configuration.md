@@ -48,6 +48,16 @@ conflicts:
   enabled: true # default false
 ```
 
+## Autocomplete in your editor
+
+Add this as the first line of `.github/repoherd.yml`:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Viranshul-P/repoherd/main/schema.json
+```
+
+Your editor then suggests option names and values, and underlines typos. In VS Code this needs the [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml).
+
 ## Issue claims: `claims`
 
 | Comment                               | What happens                                                                                                             |
