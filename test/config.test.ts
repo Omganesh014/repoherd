@@ -18,6 +18,10 @@ describe("parseConfig", () => {
         linked_issue: {
           enabled: true,
         },
+        max_open_prs: {
+          enabled: false,
+          max: 3,
+        },
         source_branch: {
           enabled: false,
           blocked: ["main", "master"],
@@ -127,6 +131,10 @@ describe("parseConfig", () => {
     const c = parseConfig("checks:\n  author_assigned:\n    enabled: true");
     expect(c.checks).toMatchObject({ author_assigned: { enabled: true } });
     expect(() => parseConfig("checks:\n  author_assigned:\n    enabled: yes")).toThrow(/author_assigned/);
+  });
+
+  it.each([0, 51, 1.5])("rejects invalid open PR limit %s", (max) => {
+    expect(() => parseConfig(`checks:\n  max_open_prs:\n    max: ${max}`)).toThrow(/max_open_prs/);
   });
 
   it("rejects typos and bad values with a readable message", () => {

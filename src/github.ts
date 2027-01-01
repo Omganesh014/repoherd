@@ -50,6 +50,7 @@ export interface Reader {
   changedFiles(pr: number): Promise<string[]>;
   /** Numbers of open issues (not PRs) in this repo assigned to `login`. */
   openIssuesAssignedTo(login: string): Promise<number[]>;
+  openPullRequestsBy(login: string): Promise<number[]>;
   /** Issues in this repo that the PR will close (`Closes #12`, or linked in the sidebar). */
   linkedIssues(pr: number): Promise<number[]>;
   /** Open PRs in this repo that will close the issue, drafts included. */
@@ -159,6 +160,16 @@ export class OctokitGitHub implements Reader, Writer {
       per_page: 100,
     });
     return items.filter((i) => !i.pull_request).map((i) => i.number);
+  }
+
+  async openPullRequestsBy(login: string): Promise<number[]> {
+    const pulls = await this.octokit.paginate(this.octokit.rest.pulls.list, {
+      ...this.r,
+      state: "open",
+      per_page: 100,
+    });
+    const author = login.toLowerCase();
+    return pulls.filter((p) => p.user?.login.toLowerCase() === author).map((p) => p.number);
   }
 
   async linkedIssues(pr: number): Promise<number[]> {

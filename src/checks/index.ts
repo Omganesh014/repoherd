@@ -2,6 +2,7 @@ import { duplicatePr } from "./duplicate-pr.js";
 import { authorAssigned } from "./author-assigned.js";
 import { blockedFiles } from "./blocked-files.js";
 import { linkedIssue } from "./linked-issue.js";
+import { maxOpenPrs } from "./max-open-prs.js";
 import { sourceBranch } from "./source-branch.js";
 import { templateFilled } from "./template-filled.js";
 import { maxChangedLines } from "./max-changed-lines.js";
@@ -15,6 +16,7 @@ import type { Check } from "./types.js";
  */
 export const CHECKS: Check<any>[] = [
   linkedIssue,
+  maxOpenPrs,
   sourceBranch,
   duplicatePr,
   authorAssigned,

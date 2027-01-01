@@ -74,6 +74,9 @@ export const messages = {
   checksStatusSkippedBot: "Not checked: opened by a bot",
   checksStatusSkippedMaintainer: "Not checked: opened by a maintainer",
   checksStatusFailed: (failed: string[]) => `Failing: ${failed.join(", ")}`,
+  openPrCount: (count: number, max: number) => `Open pull requests: ${count} of ${max} allowed.`,
+  tooManyOpenPrs: (numbers: number[], max: number) =>
+    `Your open pull requests (${list(numbers)}) exceed the limit of ${max}. Please finish one first.`,
   titleLengthOk: () => "Title looks good.",
   titleTooShort: (min: number) =>
     `Please describe the change in a title of at least ${min} character${min === 1 ? "" : "s"}.`,
