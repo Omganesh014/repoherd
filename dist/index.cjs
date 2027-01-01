@@ -51781,6 +51781,7 @@ ${welcomeMessage}` : ""),
   },
   staleReleased: (user, releaseDays) => `@${user}, since there hasn't been an update after the reminder (${releaseDays} day${releaseDays === 1 ? "" : "s"} total), you've been unassigned so someone else can comment \`/take\`. Still working on it? Feel free to re-claim anytime.`,
   thanksFirstMerge: (user) => `@${user}, your first pull request here is merged. Thank you, and welcome! We hope to see you again.`,
+  needsInfo: () => "Thanks for opening this issue! There isn't much to go on yet. Could you edit the description to say what happened, what you expected, and how to reproduce it? The `needs-info` label comes off once you do.",
   // Pull request checks
   checksHeading: "### RepoHerd checks",
   checksAllPassed: (user) => `@${user}, everything looks good. A maintainer will review your pull request soon. Thank you!`,
@@ -52071,12 +52072,17 @@ var ConflictsSchema = external_exports.strictObject({
 var ThankFirstMergeSchema = external_exports.strictObject({
   enabled: external_exports.boolean().default(false)
 });
+var NeedsInfoSchema = external_exports.strictObject({
+  enabled: external_exports.boolean().default(false),
+  min_length: external_exports.int().positive().default(30)
+});
 var ConfigSchema = external_exports.strictObject({
   // shadow = only report what would happen. The safe default until a maintainer opts in.
   mode: external_exports.enum(["off", "shadow", "active"]).default("shadow"),
   claims: ClaimsSchema.prefault({}),
   checks: ChecksSchema.prefault({}),
   pr_size: PrSizeSchema.prefault({}),
+  needs_info: NeedsInfoSchema.prefault({}),
   thank_first_merge: ThankFirstMergeSchema.prefault({}),
   reviewers: external_exports.array(external_exports.string()).default([]),
   path_labels: external_exports.record(external_exports.string().min(1), external_exports.array(external_exports.string().min(1))).default({}),
@@ -52144,6 +52150,18 @@ function toEvent(ctx) {
         changedLines: Number(pr.additions ?? 0) + Number(pr.deletions ?? 0),
         baseBranch: String(pr.base?.ref ?? "")
       }
+    };
+  }
+  if (ctx.eventName === "issues" && (p.action === "opened" || p.action === "edited") && p.issue) {
+    const issue3 = p.issue;
+    return {
+      ...base,
+      kind: "issue",
+      action: p.action,
+      number: issue3.number,
+      body: String(issue3.body ?? ""),
+      authorIsBot: issue3.user?.type === "Bot",
+      authorIsMaintainer: MAINTAINER_ROLES.includes(issue3.author_association)
     };
   }
   if (isPrEvent && p.action === "closed" && p.pull_request) {
@@ -52367,6 +52385,29 @@ async function runClaims(event, config2, reader) {
   return [{ type: "assign", issue: n, login: user }, ...reply(messages.assigned(user, config2.claims.welcome_message))];
 }
 
+// src/features/needs-info.ts
+var NEEDS_INFO_LABEL = "needs-info";
+var MARKER = "<!-- repoherd:needs-info -->";
+function writtenLength(body) {
+  return body.replace(/<!--[\s\S]*?(-->|$)/g, "").trim().length;
+}
+async function runNeedsInfo(event, config2, reader) {
+  if (!config2.needs_info.enabled || event.kind !== "issue") return [];
+  if (event.authorIsBot || event.authorIsMaintainer) return [];
+  const { number: number4 } = event;
+  const enough = writtenLength(event.body) >= config2.needs_info.min_length;
+  const labelled = (await reader.issue(number4)).labels.includes(NEEDS_INFO_LABEL);
+  if (enough) return labelled ? [{ type: "removeLabel", issue: number4, label: NEEDS_INFO_LABEL }] : [];
+  if (event.action !== "opened" || labelled) return [];
+  const actions = [{ type: "addLabel", issue: number4, label: NEEDS_INFO_LABEL }];
+  if (await reader.findBotComment(number4, MARKER) === null) {
+    actions.push({ type: "comment", issue: number4, body: `${messages.needsInfo()}
+
+${MARKER}` });
+  }
+  return actions;
+}
+
 // src/features/conflicts.ts
 var label = "needs-rebase";
 var marker = "<!-- repoherd:conflicts -->";
@@ -52415,16 +52456,16 @@ async function runPrSize(event, config2, reader) {
 }
 
 // src/features/thanks.ts
-var MARKER = "<!-- repoherd:thank-first-merge -->";
+var MARKER2 = "<!-- repoherd:thank-first-merge -->";
 async function runThanks(event, config2, reader) {
   if (!config2.thank_first_merge.enabled) return [];
   if (event.kind !== "pull_request_closed" || !event.merged || event.authorIsBot) return [];
   const earlier = (await reader.mergedPullRequestsBy(event.author)).filter((n) => n !== event.number);
   if (earlier.length > 0) return [];
-  if (await reader.findBotComment(event.number, MARKER) !== null) return [];
+  if (await reader.findBotComment(event.number, MARKER2) !== null) return [];
   return [{ type: "comment", issue: event.number, body: `${messages.thanksFirstMerge(event.author)}
 
-${MARKER}` }];
+${MARKER2}` }];
 }
 
 // src/features/reviewers.ts
@@ -52801,6 +52842,7 @@ async function main() {
     ...await runClaims(event, config2, gh),
     ...await runChecks(event, config2, gh),
     ...await runPrSize(event, config2, gh),
+    ...await runNeedsInfo(event, config2, gh),
     ...await runThanks(event, config2, gh),
     ...await runPathLabels(event, config2, gh),
     ...await runConflicts(event, config2, gh),
